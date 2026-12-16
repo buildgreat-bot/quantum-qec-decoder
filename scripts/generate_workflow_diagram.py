@@ -207,7 +207,7 @@ def build_workflow_diagram(output_png: str, output_svg: str):
     draw_box(66.5, 41.5, 31.0, 26.5, "Hardware & Systems Architecture", "Rayon Multi-Threading • PyO3", "#334155", "#f8fafc", "#94a3b8")
     sys_info = [
         ("Language Core:", "Pure Rust 2021 (zero unsafe)"),
-        ("Python Integration:", "PyO3 0.22 C-extension bridge"),
+        ("Python Integration:", "PyO3 0.29 C-extension bridge"),
         ("Multi-Core Pool:", "Rayon work-stealing thread pool"),
         ("Batch Parallelism:", "Release GIL during chunked batch"),
         ("Synchronization:", "0 mutexes / locks in decode path"),
@@ -217,7 +217,7 @@ def build_workflow_diagram(output_png: str, output_svg: str):
         ("Multi-Core Scaling:", "~5.0–5.6x across 12 threads"),
         ("Batch Throughput:", "~6,800–7,750 shots/s"),
         ("Effective Latency:", "~130–150 µs/shot on i5-13420H"),
-        ("Single-Core Latency:", "~700–1,000 µs/shot (~847 µs typ)"),
+        ("Single-Core Latency:", "~0.7–1.7 ms/shot (load dependent)"),
     ]
     cury = 64.6
     for label, val in sys_info:

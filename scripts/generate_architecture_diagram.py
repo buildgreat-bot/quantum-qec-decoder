@@ -137,7 +137,7 @@ def build_architecture_diagram(output_png: str, output_svg: str):
 
     s2_text = [
         (r"$\mathbf{Python\;Class:\;QldpcDecoder(H, L, p)}$", "#3730a3", 10.0, True),
-        ("• High-level Python bindings via PyO3 0.22", "#1e293b", 8.8, False),
+        ("• High-level Python bindings via PyO3 0.29", "#1e293b", 8.8, False),
         ("• Zero overhead C-ABI / Python 3.10+ wheels", "#1e293b", 8.8, False),
         ("", "#ffffff", 4.0, False),
         (r"$\mathbf{Defensive\;Validation\;Matrix:}$", "#3730a3", 10.0, True),
@@ -149,7 +149,7 @@ def build_architecture_diagram(output_png: str, output_svg: str):
         (r"$\mathbf{Batch\;Execution:\;decode\_batch(syndromes)}$", "#3730a3", 10.0, True),
         (r"• Input: 2D NumPy array $(S \times M)$ uint8", "#0f172a", 8.8, False),
         (r"• Output Buffer Pre-allocation: $vec![0\mathrm{u}8;\; S \times k]$", "#0f172a", 8.8, False),
-        (r"• GIL Release: py.allow_threads(|| ...)", "#166534", 9.2, True),
+        (r"• GIL Release: py.detach(|| ...)", "#166534", 9.2, True),
         ("  Frees Python GIL for multi-threaded scaling", "#166534", 8.4, False),
         ("• Zero memory copying across FFI boundary", "#0f172a", 8.8, False),
         ("• Zero-overhead reshape into NumPy (S, k) view", "#0f172a", 8.8, False),

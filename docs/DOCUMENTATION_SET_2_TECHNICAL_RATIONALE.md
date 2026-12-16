@@ -895,15 +895,15 @@ Input Syndromes (Shots x M)
 Output Observables (Shots x K) [Single Contiguous Buffer]
 ```
 
-### 6.6 Python GIL Release Protocol (`py.allow_threads`)
+### 6.6 Python GIL Release Protocol (`py.detach`)
 
 In standard Python extensions, CPU-bound multi-threading is crippled by the Global Interpreter Lock (GIL), which serializes thread execution.
 `qldpc-rs` releases the GIL during the entire execution of `decode_batch`:
 
 ```rust
-// Release Python GIL so Rayon can saturate 100% of all physical CPU cores
-let flat_results = py.allow_threads(|| {
-    self.inner.decode_batch(syn_slice, shots)
+// Release Python GIL so Rayon can saturate CPU cores without blocking Python
+let (flat_results, statuses) = py.detach(|| {
+    self.inner.decode_batch_with_status(syn_slice, shots)
 });
 ```
 

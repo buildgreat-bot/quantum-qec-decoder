@@ -136,10 +136,10 @@ impl Osd0Decoder {
         for (k, obs_vars) in graph.obs_incident_vars.iter().enumerate() {
             let mut parity = 0u8;
             for (basis_idx, &var_idx) in ws.osd_basis_cols.iter().enumerate() {
-                if get_bit(&ws.osd_syn_comb, basis_idx) == 1 {
-                    if obs_vars.binary_search(&var_idx).is_ok() || obs_vars.contains(&var_idx) {
-                        parity ^= 1;
-                    }
+                if get_bit(&ws.osd_syn_comb, basis_idx) == 1
+                    && obs_vars.binary_search(&var_idx).is_ok()
+                {
+                    parity ^= 1;
                 }
             }
             out_observables[k] = parity;

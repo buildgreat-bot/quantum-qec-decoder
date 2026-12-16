@@ -207,11 +207,11 @@ High-resolution benchmark figures are generated in `qldpc-rs/figures/`:
 | `qldpc-rs/Cargo.toml` | Build Configuration | TOML | Defines crate metadata, dependencies (`rayon`, `ndarray`, `pyo3`, `numpy`), feature flags, and maximum release profile optimizations (`opt-level=3`, `lto="thin"`, `codegen-units=1`, `panic="abort"`). |
 | `qldpc-rs/pyproject.toml` | Packaging | TOML | Maturin build backend configuration, Python package metadata, Python $\ge 3.10$ requirement. |
 | `qldpc-rs/src/lib.rs` | Crate Root | Rust | Crate root exposing internal modules (`bp`, `decoder`, `osd`, `tanner`) and declaring the `#[pymodule] qldpc_rs` PyO3 entry point. |
-| `qldpc-rs/src/tanner.rs` | Graph & Memory | Rust | Defines `TannerGraph` (CSR for checks, CSC for variables, prior LLR initialization, dense column views) and `DecoderWorkspace` (pre-allocated reusable scratchpad for zero-allocation decoding). |
-| `qldpc-rs/src/bp.rs` | Decoding Engine | Rust | Implements `BpDecoder` executing Normalized Min-Sum Belief Propagation ($\alpha = 0.625$, clipping $\pm 20.0$, two-minimum tracking, early syndrome parity verification). |
-| `qldpc-rs/src/osd.rs` | Linear Solver | Rust | Implements `Osd0Decoder` executing bit-parallel GF(2) Order-0 Ordered Statistics Decoding with 64-bit word packing, hardware bit-scan pivoting (`trailing_zeros`), and direct observable projection. |
-| `qldpc-rs/src/decoder.rs` | Orchestrator | Rust | Implements `QldpcDecoder`. Coordinates zero-syndrome fast-path, BP execution, OSD-0 fallback, and multi-threaded Rayon batch parallelization with thread-local workspace reuse and dynamic resizing guards. |
-| `qldpc-rs/src/py_api.rs` | Python Bridge | Rust | Implements `PyQldpcDecoder` PyO3 class. Validates C-contiguity, binary $\{0,1\}$ values, array dimensions, and releases the Python GIL (`py.allow_threads`) during multi-threaded batch decoding. |
+| `src/tanner.rs` | Graph & Memory | Rust | Defines `TannerGraph` (CSR for checks, CSC for variables, prior LLR initialization, incident observable lists) and `DecoderWorkspace` (pre-allocated reusable scratchpad for zero-allocation decoding). |
+| `src/bp.rs` | Decoding Engine | Rust | Implements `BpDecoder` executing Normalized Min-Sum Belief Propagation ($\alpha = 0.625$, clipping $\pm 20.0$, two-minimum tracking, early syndrome parity verification). |
+| `src/osd.rs` | Linear Solver | Rust | Implements `Osd0Decoder` executing bit-parallel GF(2) Order-0 Ordered Statistics Decoding with 64-bit word packing, hardware bit-scan pivoting (`trailing_zeros`), and direct observable projection. |
+| `src/decoder.rs` | Orchestrator | Rust | Implements `QldpcDecoder`. Coordinates zero-syndrome fast-path, BP execution, OSD-0 fallback, and multi-threaded Rayon batch parallelization with thread-local workspace reuse and dynamic resizing guards. |
+| `src/py_api.rs` | Python Bridge | Rust | Implements `PyQldpcDecoder` PyO3 0.29 class. Validates C-contiguity, binary $\{0,1\}$ values, array dimensions, parameter bounds, and releases the Python GIL (`py.detach`) during multi-threaded batch decoding. |
 | `qldpc-rs/verify_claims.py` | Verification | Python | Automated benchmark and correctness verification suite evaluating accuracy (Claim 1), latency (Claim 2A), multi-core throughput (Claim 2B), determinism (Claim 3), and API safety (Claim 4). |
 | `qldpc-rs/benchmark_threads.py` | Profiling | Python | Sweeps `RAYON_NUM_THREADS` (1 to 12), measures wall-clock time and throughput, evaluates parallel speedup and efficiency, and plots `thread_scaling.png`. |
 | `qldpc-rs/benchmark_plots.py` | Visualization | Python | Dynamically samples quantum circuits and regenerates publication-quality 300-DPI benchmark figures (`ler_benchmark.png`, `ler_vs_noise.png`, `latency_scaling.png`). |
@@ -222,10 +222,10 @@ High-resolution benchmark figures are generated in `qldpc-rs/figures/`:
 | `qldpc-rs/scripts/generate_architecture_diagram.py` | Asset Generator | Python | Standalone script producing publication-grade architecture PNG (6000x3660) and SVG. |
 | `qldpc-rs/scripts/generate_workflow_diagram.py` | Asset Generator | Python | Standalone script producing publication-grade tiered workflow PNG (4800x3300) and SVG. |
 | `qldpc-rs/scripts/verify_diagram_artifacts.py` | Quality Assurance | Python | Automated assertion suite verifying dimensions, 300-DPI density, dark header orientation, and Unicode encoding across all diagrams. |
-| `qldpc-rs/.github/workflows/ci.yml` | CI / DevOps | YAML | Automated GitHub Actions CI workflow testing native Rust cargo tests, Maturin wheel compilation, pytest suite, claims verification, and dry-run plots across Ubuntu and Windows runners. |
-| `qldpc-rs/tests/test_decoder.rs` | Native Tests | Rust | Unit tests executed via `cargo test`. Verifies zero-syndrome handling and dynamic workspace resizing across decoders of disparate dimensions. |
-| `qldpc-rs/tests/test_py_api.py` | Unit Tests | Python | Pytest validation suite. Asserts rejection of non-binary matrices/syndromes, non-C-contiguous buffers, dimension mismatches, and multi-decoder thread reuse. |
-| `qldpc-rs/tests/cross_check_ldpc.py` | Cross-Check | Python | Validates `qldpc-rs` bit-for-bit against Joschka Roffe's gold-standard C++ `ldpc` package across 6,000 independent circuit shots. |
+| `.github/workflows/ci.yml` | CI / DevOps | YAML | Automated GitHub Actions CI workflow testing formatting, clippy, `cargo audit`, native Rust cargo tests, Maturin wheel compilation, pytest suite, golden hash check, claims verification, and dry-run plots across Ubuntu, Windows, and macOS runners. |
+| `tests/test_decoder.rs` | Native Tests | Rust | Unit tests executed via `cargo test` (`5` tests). Verifies zero-syndrome handling, dynamic workspace resizing, 5-bit repetition single faults, forced OSD-0 fallback, and multi-word OSD-0. |
+| `tests/test_py_api.py` | Unit Tests | Python | Pytest API validation suite (`26` tests). Asserts rejection of non-binary matrices/syndromes, non-C-contiguous buffers, dimension mismatches, parameter bounds, and `return_status=True`. |
+| `tests/cross_check_ldpc.py` | Cross-Check | Python | Validates `qldpc-rs` against Joschka Roffe's C++ `ldpc` package across 6,000 independent circuit shots (5,998–5,999/6,000 agreement). |
 | `verify_claims.py` | Claim Verification | Python | Automated verification suite validating error rate reductions, throughput, determinism, and API defensive bounds. |
 | `scripts/compare_osd_orders.py` | Differential Testing | Python | Differential benchmark comparing qldpc-rs against C++ ldpc OSD-0 and OSD-CS order 7. |
 
@@ -248,7 +248,7 @@ The `qldpc-rs` architecture cleanly separates sparse graph topology, belief prop
 │   ┌─────────────────────────────────────────────────────────────────────┐   │
 │   │ py_api.rs: PyQldpcDecoder (PyO3)                                    │   │
 │   │   • C-Contiguity Enforcement & Binary {0,1} Validation             │   │
-│   │   • Python GIL Release (py.allow_threads)                           │   │
+│   │   • Python GIL Release (py.detach)                                  │   │
 │   └────────────────────────────┬────────────────────────────────────────┘   │
 │                                │                                            │
 │                                ▼                                            │
@@ -341,9 +341,6 @@ pub struct TannerGraph {
 
     // Logical Observable Matrix L (k x n)
     pub obs_incident_vars: Vec<Vec<usize>>,
-
-    // Dense column view of H for fast OSD column extraction
-    pub check_matrix_dense: Vec<u8>, // row-major: M * N
 }
 ```
 
@@ -352,8 +349,7 @@ pub struct TannerGraph {
 - `check_offsets`, `check_neighbors`, `check_edge_indices`: Compressed Sparse Row (CSR) representation mapping check $c$ to its incident variables $v \in N(c)$ and corresponding edge handles $e \in [0, E)$.
 - `var_offsets`, `var_neighbors`, `var_edge_indices`: Compressed Sparse Column (CSC) representation mapping variable $v$ to its incident checks $c \in N(v)$ and corresponding edge handles $e \in [0, E)$.
 - `prior_llrs`: Channel log-likelihood ratios $\lambda_v = \ln\left(\frac{1 - p_v}{p_v}\right)$. Probabilities are clamped to $[10^{-12}, 1 - 10^{-12}]$ during initialization to prevent $\pm \infty$ floating-point values.
-- `obs_incident_vars`: Incident variable indices for each of the $K$ logical observables from matrix $L$.
-- `check_matrix_dense`: Row-major flat byte array ($M \times N$) enabling fast sequential column extraction for OSD pivoting.
+- `obs_incident_vars`: Incident variable indices (sorted in ascending order) for each of the $K$ logical observables from matrix $L$.
 
 #### 3.3.2 Unified Edge Indexing
 In belief propagation, check-to-variable messages and variable-to-check messages are defined on the edges of the Tanner graph. Rather than maintaining separate pointer graphs or map lookups, `TannerGraph` assigns each non-zero element $(c, v)$ in $H$ a contiguous integer index $e \in \{0, 1, \dots, E - 1\}$. Both `check_edge_indices` and `var_edge_indices` store these identical handles. Consequently, message arrays (`msg_c_to_v`, `msg_v_to_c`) are stored as flat 1D vectors indexed directly by $e$, ensuring 100% L1/L2 cache locality and predictable hardware prefetching.
@@ -576,11 +572,11 @@ Before passing buffers to Rust, `PyQldpcDecoder` enforces strict structural and 
 2. **Dimension Agreement**: Confirms $H_{\text{cols}} == L_{\text{cols}} == \text{len}(p)$, and $\text{syndrome}_{\text{cols}} == H_{\text{rows}}$.
 3. **Binary Invariant Checking**: Scans $H$, $L$, and incoming syndromes. If any entry exceeds 1 (e.g., unthresholded integer counts $\ge 2$), it immediately raises `PyValueError`.
 
-#### 3.7.2 GIL Release (`py.allow_threads`)
-During batch execution, `decode_batch` wraps the inner engine call in `py.allow_threads`:
+#### 3.7.2 GIL Release (`py.detach`)
+During batch execution, `decode_batch` wraps the inner engine call in `py.detach`:
 ```rust
-let flat_results = py.allow_threads(|| {
-    self.inner.decode_batch(syn_slice, shots)
+let (flat_results, statuses) = py.detach(|| {
+    self.inner.decode_batch_with_status(syn_slice, shots)
 });
 ```
 This releases the Python Global Interpreter Lock (GIL). Rayon worker threads utilize 100% of available CPU cores simultaneously without stalling Python background threads.
@@ -649,7 +645,7 @@ py_api::PyQldpcDecoder::decode_batch
    ├── 1. Verify C-contiguity (.is_standard_layout())
    ├── 2. Verify shape: columns == M
    ├── 3. Verify binary entries: syn_slice[i] <= 1
-   └── 4. Invoke py.allow_threads (RELEASE GIL)
+   └── 4. Invoke py.detach (RELEASE GIL)
              │
              ▼
    decoder::QldpcDecoder::decode_batch
@@ -760,7 +756,7 @@ sequenceDiagram
     Py->>PyAPI: decode_batch(syndromes_2d)
     activate PyAPI
     PyAPI->>PyAPI: Assert C-contiguity & binary bounds
-    PyAPI->>GIL: py.allow_threads()
+    PyAPI->>GIL: py.detach()
     deactivate GIL
     Note over GIL: GIL Released: Other Python threads continue unblocked
 
@@ -859,10 +855,13 @@ running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 
      Running tests\test_decoder.rs (target\release\deps\test_decoder-...)
-running 2 tests
+running 5 tests
 test test_zero_syndrome ... ok
 test test_multidecoder_workspace_reuse ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test test_5bit_repetition_code_single_faults ... ok
+test test_forced_osd0_fallback ... ok
+test test_forced_osd0_multiword ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
 ---
@@ -1153,9 +1152,12 @@ cd quantum-qec-decoder
 cargo test --manifest-path Cargo.toml --no-default-features
 ```
 
-*Tests Verified*:
+*Tests Verified* (`5` native tests):
 1. `test_zero_syndrome`: Verifies that an all-zero syndrome vector $s = \mathbf{0}$ bypasses BP and OSD, returning all-zero observable predictions.
 2. `test_multidecoder_workspace_reuse`: Instantiates a small decoder ($3 \times 5$), then a larger decoder ($4 \times 8$), then alternates back to the small decoder. Verifies that thread-local workspaces detect dimension changes and resize dynamically without panicking.
+3. `test_5bit_repetition_code_single_faults`: Decodes every single-fault syndrome on the 5-bit repetition code and checks exact logical observable output + batch statuses.
+4. `test_forced_osd0_fallback`: Forces `max_bp_iters = 1` on a [[18,4,4]] syndrome to guarantee the OSD-0 code path is exercised in native Cargo tests.
+5. `test_forced_osd0_multiword`: Forces OSD-0 on an $M = 65$ multi-word system (`words_per_check = 2`) verifying GF(2) word-boundary elimination.
 
 ---
 
@@ -1165,24 +1167,20 @@ Execute the defensive boundary test suite in Python:
 
 ```bash
 cd quantum-qec-decoder
-pytest tests/test_py_api.py -v
+pytest tests/ -v
 ```
 
 *Expected Terminal Output*:
 ```text
 ============================= test session starts =============================
-platform win32 -- Python 3.11.9, pytest-8.3.4
-collected 7 items
+platform win32 -- Python 3.11.9, pytest-9.2.0
+collected 31 items
 
-tests/test_py_api.py::test_h_matrix_binary_validation PASSED            [ 14%]
-tests/test_py_api.py::test_l_matrix_binary_validation PASSED            [ 28%]
-tests/test_py_api.py::test_syndrome_binary_validation PASSED            [ 42%]
-tests/test_py_api.py::test_c_contiguous_requirement PASSED             [ 57%]
-tests/test_py_api.py::test_syndrome_shape_validation PASSED            [ 71%]
-tests/test_py_api.py::test_zero_syndrome_short_circuit PASSED           [ 85%]
-tests/test_py_api.py::test_workspace_resize_between_decoders PASSED     [100%]
+tests/test_decoding.py ....                                              [ 12%]
+tests/test_golden.py .                                                   [ 16%]
+tests/test_py_api.py ..........................                          [100%]
 
-============================== 7 passed in 0.12s ==============================
+============================== 31 passed in 2.98s =============================
 ```
 
 ---
@@ -1288,10 +1286,12 @@ python tests/cross_check_ldpc.py
 
 | Runner Operating System | Python Version | Test Steps Executed | Status |
 | :--- | :--- | :--- | :--- |
-| **Ubuntu Linux** (`ubuntu-latest`) | Python 3.11 | `cargo test`, `maturin build`, `pytest`, `verify_claims.py`, `benchmark_plots.py --no-save` | **PASS (Green)** |
-| **Ubuntu Linux** (`ubuntu-latest`) | Python 3.12 | `cargo test`, `maturin build`, `pytest`, `verify_claims.py`, `benchmark_plots.py --no-save` | **PASS (Green)** |
-| **Windows Server** (`windows-latest`) | Python 3.11 | `cargo test`, `maturin build`, `pytest`, `verify_claims.py`, `benchmark_plots.py --no-save` | **PASS (Green)** |
-| **Windows Server** (`windows-latest`) | Python 3.12 | `cargo test`, `maturin build`, `pytest`, `verify_claims.py`, `benchmark_plots.py --no-save` | **PASS (Green)** |
+| **Ubuntu Linux** (`ubuntu-latest`) | Python 3.11 | `cargo fmt`, `clippy`, `cargo test`, `maturin build`, `pytest`, `cross_check_ldpc`, `verify_claims`, `benchmark_plots --no-save` | **PASS (Green)** |
+| **Ubuntu Linux** (`ubuntu-latest`) | Python 3.12 | All steps above + `cargo audit` (0 vulns) & `check_no_todo.py` | **PASS (Green)** |
+| **Windows Server** (`windows-latest`) | Python 3.11 | `cargo fmt`, `clippy`, `cargo test`, `maturin build`, `pytest`, `cross_check_ldpc`, `verify_claims`, `benchmark_plots --no-save` | **PASS (Green)** |
+| **Windows Server** (`windows-latest`) | Python 3.12 | All steps above | **PASS (Green)** |
+| **macOS** (`macos-latest`) | Python 3.11 | All steps above | **PASS (Green)** |
+| **macOS** (`macos-latest`) | Python 3.12 | All steps above | **PASS (Green)** |
 
 Key architectural safeguards enforced in CI:
 - **UTF-8 Environment Resilience**: Configured `PYTHONIOENCODING: "utf-8"` and `PYTHONUTF8: "1"` to guarantee robust execution across Windows `cp1252` and Linux locales.
@@ -1372,7 +1372,6 @@ pub struct TannerGraph {
     pub var_edge_indices: Vec<usize>,
     pub prior_llrs: Vec<f32>,
     pub obs_incident_vars: Vec<Vec<usize>>,
-    pub check_matrix_dense: Vec<u8>,
 }
 ```
 

@@ -23,9 +23,6 @@ pub struct TannerGraph {
 
     // Logical Observable Matrix L (k x n)
     pub obs_incident_vars: Vec<Vec<usize>>,
-
-    // Dense column view of H for fast OSD column extraction
-    pub check_matrix_dense: Vec<u8>, // row-major: M * N
 }
 
 impl TannerGraph {
@@ -114,7 +111,6 @@ impl TannerGraph {
             var_edge_indices,
             prior_llrs,
             obs_incident_vars,
-            check_matrix_dense: h_matrix.to_vec(),
         }
     }
 
