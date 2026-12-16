@@ -38,7 +38,7 @@ Tested on the experimental **`[[18,4,4]]` bivariate bicycle qLDPC code** under *
 >
 > **Measured Throughput & Scaling Context**: On a single CPU core, decoding takes ~0.7–1.7 ms/shot depending on machine and load (~216 µs for the ~42% of shots converging in fast Belief Propagation; zero-syndrome fast-paths take <1 µs on ~3% of shots; ~1.7 ms for the ~54% of shots requiring OSD-0 fallback). When batch decoding across multiple CPU cores, `qldpc-rs` scales from ~1,384 shots/s (1 thread) to ~6,800–7,750 shots/s author-measured on a 12-thread i5-13420H laptop CPU (not independently reproduced; ~130–150 µs amortized latency per shot; see `figures/thread_scaling.png`). Parallel scaling is near-linear at 2 threads (1.93×, 96% efficiency) and ~3× at 4 threads (2.96×, 74% efficiency).
 >
-> **Platform & Determinism**: Deterministic on the same platform; verified identical across 1, 2, 5 and 12 threads. Cross-platform bitwise equality is not tested. Benchmarked on an Intel Core i5-13420H (8 physical cores: 4 Performance cores with Hyper-Threading + 4 Efficient cores, 12 logical processors).
+> **Platform & Determinism**: Deterministic on the same platform; verified identical across 1, 2, 5 and 12 threads, and verified bit-identical on fixed syndromes (`tests/test_golden.py`) across Ubuntu, Windows, and macOS in CI (live Stim sampling varies slightly across OS/NumPy/Stim versions). Benchmarked on an Intel Core i5-13420H (8 physical cores: 4 Performance cores with Hyper-Threading + 4 Efficient cores, 12 logical processors).
 
 ---
 
@@ -87,7 +87,7 @@ Tested on the experimental **`[[18,4,4]]` bivariate bicycle qLDPC code** under *
 │                                          │                                  │
 │                                          ▼                                  │
 │                         Predicted Observables [L0..L3]                      │
-│└────────────────────────────────────────────────────────────────────────────┘
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 1. Memory Management & Workspace Allocation
@@ -161,7 +161,7 @@ maturin develop --release
 Produces a self-contained `.whl` package in `target/wheels/`:
 ```bash
 maturin build --release
-pip install target/wheels/qldpc_rs-*.whl --force-reinstall
+pip install --force-reinstall --no-deps --no-index --find-links target/wheels qldpc_rs
 ```
 
 #### Method C: Standalone Native Rust Crate (Cargo)
@@ -187,8 +187,8 @@ Constructs the internal dual CSR/CSC Tanner graph and initializes the decoding e
 | `h_matrix` | `np.ndarray` (2D, `uint8`) | Yes | Binary parity-check matrix $H \in \{0, 1\}^{M \times N}$. Must be C-contiguous. |
 | `l_matrix` | `np.ndarray` (2D, `uint8`) | Yes | Binary logical observable matrix $L \in \{0, 1\}^{k \times N}$. Must be C-contiguous. |
 | `priors` | `np.ndarray` (1D, `float32`) | Yes | Physical error probabilities $p \in (0, 1)^N$ for each error mechanism. |
-| `max_bp_iters` | `int` | No (default: 30) | Maximum iterations for Normalized Min-Sum BP before invoking OSD-0. Recommended: `25`–`30`. |
-| `bp_alpha` | `float` | No (default: 0.625) | Fractional scaling factor $\alpha = 5/8 = 0.625$ dampening overconfident check beliefs. |
+| `max_bp_iters` | `int` | No (default: 30) | Maximum iterations for Normalized Min-Sum BP before invoking OSD-0 (`1 <= max_bp_iters <= 10,000`). Recommended: `25`–`30`. |
+| `bp_alpha` | `float` | No (default: 0.625) | Finite fractional scaling factor in `(0, 1]` ($\alpha = 5/8 = 0.625$) dampening overconfident check beliefs. |
 
 #### Method: `decoder.decode_batch(syndromes, return_status=False)`
 Decodes an arbitrary batch of syndrome shots in parallel across all CPU cores.
@@ -408,7 +408,16 @@ python scripts/compare_osd_orders.py
 
 # 8. Convert multi-round error rates to approximate per-round error rates
 python scripts/per_round_rate.py --p-total 0.0579 --rounds 5
+
+# 9. Platform-independent golden SHA-256 regression test
+pytest tests/test_golden.py
 ```
+
+### Technical Documentation (`docs/`)
+Detailed architecture monographs, mathematical derivations, and end-to-end manuals are available in [`docs/`](docs/):
+- [`docs/DOCUMENTATION_SET_1_WORKFLOW_AND_USAGE.md`](docs/DOCUMENTATION_SET_1_WORKFLOW_AND_USAGE.md): Full system layout, workflows, and API integration reference.
+- [`docs/DOCUMENTATION_SET_2_TECHNICAL_RATIONALE.md`](docs/DOCUMENTATION_SET_2_TECHNICAL_RATIONALE.md): Mathematical derivations and architectural design trade-offs.
+- [`docs/DOCUMENTATION_SET_3_THESIS.pdf`](docs/DOCUMENTATION_SET_3_THESIS.pdf): 20-page compiled PDF monograph (reproducible via [`docs/build_thesis_pdf.py`](docs/build_thesis_pdf.py)).
 
 ---
 
@@ -416,9 +425,11 @@ python scripts/per_round_rate.py --p-total 0.0579 --rounds 5
 
 ```
 quantum-qec-decoder/
+├── .gitignore                        # Build artifact ignore rules
 ├── .github/
 │   ├── REPO_SETTINGS.md              # GitHub repository description & topics
 │   └── workflows/ci.yml              # Multi-platform CI (Ubuntu, Windows, macOS)
+├── Cargo.lock                        # Reproducible Cargo dependency lockfile
 ├── Cargo.toml                        # Rust crate manifest & dependencies (rayon, pyo3, numpy)
 ├── pyproject.toml                    # Maturin Python build configuration
 ├── CITATION.cff                      # Citation metadata
@@ -460,7 +471,9 @@ quantum-qec-decoder/
 │   ├── decoder.rs                    # Hybrid orchestrator & thread-local pool
 │   └── py_api.rs                     # Zero-copy PyO3 NumPy bridge with strict validation
 └── tests/
-    ├── data/                         # Platform-independent golden syndrome & SHA-256 hash
+    ├── data/
+    │   ├── x_syndromes.npy           # Fixed 2,000-shot syndrome array (2000 x 70, uint8)
+    │   └── x_expected.sha256         # Expected golden SHA-256 digest
     ├── test_decoder.rs               # Native Rust tests
     ├── test_decoding.py              # Python decoding correctness & timeout tests
     ├── test_golden.py                # Golden output SHA-256 regression test
@@ -478,11 +491,11 @@ To maintain complete scientific and engineering transparency, users should note 
    - `qldpc-rs` implements **Order-0 Ordered Statistics Decoding (OSD-0)**. It does not implement higher-order OSD heuristics (e.g. OSD-CS with order $w \ge 7$ or OSD-E).
    - OSD-0 mis-decodes ~5 of 4,935 single-fault syndromes on the [[18,4,4]] circuits (identical to `ldpc` OSD-0; higher-order OSD fixes them) and ~7% of random fault pairs.
    - Across 3,000 simulated shots (seed 0, evaluated via `scripts/compare_osd_orders.py`):
-     - On X-circuit: OSD-0 achieves 5.87% bit LER (11.13% BLER), while `ldpc` OSD-CS order 7 achieves 4.26% bit LER (8.27% BLER) at ~47× higher execution time.
-     - On Z-circuit: OSD-0 achieves 5.81% bit LER (10.70% BLER), while `ldpc` OSD-CS order 7 achieves 4.32% bit LER (7.77% BLER) at ~50× higher execution time.
+     - On X-circuit: OSD-0 achieves 5.87% bit LER (11.13% BLER), while `ldpc` OSD-CS order 7 achieves 4.26% bit LER (8.27% BLER) at ~46–47× higher wall-clock time (comparing multi-threaded `decode_batch` against single-threaded Python calls to `ldpc.decode`).
+     - On Z-circuit: OSD-0 achieves 5.81% bit LER (10.70% BLER), while `ldpc` OSD-CS order 7 achieves 4.32% bit LER (7.77% BLER) at ~47–50× higher wall-clock time.
 
 2. **Single Code and Single Noise Model Tested**:
-   - Benchmarks are evaluated exclusively on the experimental bivariate bicycle `[[18,4,4]]` code ($M=70, N=2470$) under the SI1000 circuit-level noise model ($p=0.002$, 5 rounds) from *Wang et al. (Nature Physics 2026)*. Newer codes, higher distances, and alternate noise models are not benchmarked.
+   - Benchmarks are evaluated exclusively on the experimental bivariate bicycle `[[18,4,4]]` code (X-circuit: $M=70, N=2470$; Z-circuit: $M=70, N=2465$) under the SI1000 circuit-level noise model ($p=0.002$, 5 rounds) from *Wang et al. (Nature Physics 2026)*. Newer codes, higher distances, and alternate noise models are not benchmarked.
 
 3. **Newer Decoders Not Benchmarked**:
    - Newer decoding algorithms (such as BP+LSD, Relay-BP, or neural-augmented decoders) are not benchmarked or implemented in this repository.
