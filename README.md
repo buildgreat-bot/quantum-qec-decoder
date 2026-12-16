@@ -415,19 +415,28 @@ python scripts/per_round_rate.py --p-total 0.0579 --rounds 5
 ## 📦 Project Structure
 
 ```
-qldpc-rs/
-├── Cargo.toml            # Rust crate manifest & dependencies (rayon, pyo3, numpy)
-├── pyproject.toml        # Maturin Python build configuration
-├── CITATION.cff          # Citation metadata
-├── LICENSE               # MIT License
-├── README.md             # Architecture, benchmarks & documentation
-├── verify_claims.py      # Self-contained claims verification suite
-├── benchmark_plots.py    # Publication benchmark plot generator
-├── benchmark_threads.py  # Multi-core scaling sweep benchmark
-├── circuits/             # Bundled [[18,4,4]] Stim circuits (Wang et al. 2026)
-│   ├── X_circuit.stim    # X-basis memory circuit (SI1000 noise, p=0.002)
-│   └── Z_circuit.stim    # Z-basis memory circuit (SI1000 noise, p=0.002)
-├── figures/              # Generated benchmark plots & architecture diagrams
+quantum-qec-decoder/
+├── .github/
+│   ├── REPO_SETTINGS.md              # GitHub repository description & topics
+│   └── workflows/ci.yml              # Multi-platform CI (Ubuntu, Windows, macOS)
+├── Cargo.toml                        # Rust crate manifest & dependencies (rayon, pyo3, numpy)
+├── pyproject.toml                    # Maturin Python build configuration
+├── CITATION.cff                      # Citation metadata
+├── LICENSE                           # MIT License
+├── README.md                         # Architecture, benchmarks & user manual
+├── verify_claims.py                  # Self-contained claims verification suite
+├── benchmark_plots.py                # Publication benchmark plot generator
+├── benchmark_threads.py              # Multi-core scaling sweep benchmark
+├── circuits/                         # Bundled [[18,4,4]] Stim circuits (Wang et al. 2026)
+│   ├── LICENSE                       # Upstream University of Copenhagen MIT notice
+│   ├── X_circuit.stim                # X-basis memory circuit (SI1000 noise, p=0.002)
+│   └── Z_circuit.stim                # Z-basis memory circuit (SI1000 noise, p=0.002)
+├── docs/                             # Technical documentation & 20-page monograph
+│   ├── DOCUMENTATION_SET_1_WORKFLOW_AND_USAGE.md
+│   ├── DOCUMENTATION_SET_2_TECHNICAL_RATIONALE.md
+│   ├── DOCUMENTATION_SET_3_THESIS.pdf
+│   └── build_thesis_pdf.py
+├── figures/                          # Generated benchmark plots & architecture diagrams
 │   ├── system_architecture.png
 │   ├── system_architecture.svg
 │   ├── system_workflow.png
@@ -436,24 +445,27 @@ qldpc-rs/
 │   ├── ler_vs_noise.png
 │   ├── latency_scaling.png
 │   └── thread_scaling.png
-├── scripts/              # Helper, comparison, and analysis scripts
+├── scripts/                          # Helper, comparison, audit, and diagram scripts
+│   ├── check_no_todo.py
 │   ├── compare_osd_orders.py
 │   ├── per_round_rate.py
 │   ├── generate_architecture_diagram.py
 │   ├── generate_workflow_diagram.py
 │   └── verify_diagram_artifacts.py
 ├── src/
-│   ├── lib.rs            # Crate root & PyO3 module definition
-│   ├── tanner.rs         # Tanner graph & DecoderWorkspace
-│   ├── bp.rs             # Normalized Min-Sum Belief Propagation engine
-│   ├── osd.rs            # Bit-parallel GF(2) OSD-0 linear solver
-│   ├── decoder.rs        # Hybrid orchestrator & thread-local pool
-│   └── py_api.rs         # Zero-copy PyO3 NumPy bridge with strict validation
+│   ├── lib.rs                        # Crate root & PyO3 module definition
+│   ├── tanner.rs                     # Tanner graph & DecoderWorkspace
+│   ├── bp.rs                         # Normalized Min-Sum Belief Propagation engine
+│   ├── osd.rs                        # Bit-parallel GF(2) OSD-0 linear solver
+│   ├── decoder.rs                    # Hybrid orchestrator & thread-local pool
+│   └── py_api.rs                     # Zero-copy PyO3 NumPy bridge with strict validation
 └── tests/
-    ├── test_decoder.rs   # Native Rust tests
-    ├── test_decoding.py  # Python decoding correctness & timeout tests
-    ├── test_py_api.py    # Python API unit tests (rejection, bounds, types)
-    └── cross_check_ldpc.py # Optional 6,000-shot cross-check against C++ ldpc
+    ├── data/                         # Platform-independent golden syndrome & SHA-256 hash
+    ├── test_decoder.rs               # Native Rust tests
+    ├── test_decoding.py              # Python decoding correctness & timeout tests
+    ├── test_golden.py                # Golden output SHA-256 regression test
+    ├── test_py_api.py                # Python API unit tests (rejection, bounds, types)
+    └── cross_check_ldpc.py           # Optional 6,000-shot cross-check against C++ ldpc
 ```
 
 ---
