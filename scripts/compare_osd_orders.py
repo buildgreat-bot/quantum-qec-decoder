@@ -23,39 +23,16 @@ except ImportError:
 
 from qldpc_rs import QldpcDecoder
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
-def extract_dem(circuit: stim.Circuit):
-    """Extract binary H, L matrices and priors from a Stim circuit."""
-    dem = circuit.detector_error_model()
-    cols, priors = {}, []
-    for ins in dem.flattened():
-        if ins.type != "error":
-            continue
-        dets, obs = set(), set()
-        for t in ins.targets_copy():
-            if t.is_relative_detector_id():
-                dets ^= {t.val}
-            elif t.is_logical_observable_id():
-                obs ^= {t.val}
-        key = (frozenset(dets), frozenset(obs))
-        p = ins.args_copy()[0]
-        if key in cols:
-            q = priors[cols[key]]
-            priors[cols[key]] = q * (1 - p) + p * (1 - q)
-        else:
-            cols[key] = len(priors)
-            priors.append(p)
-    H = np.zeros((dem.num_detectors, len(priors)), dtype=np.uint8)
-    L = np.zeros((dem.num_observables, len(priors)), dtype=np.uint8)
-    for (dets, obs), j in cols.items():
-        H[list(dets), j] = 1
-        L[list(obs), j] = 1
-    return H, L, np.asarray(priors, dtype=np.float64)
+from scripts.dem_utils import extract_dem_info
 
 
 def evaluate_circuit(name: str, circuit_path: str, shots: int = 3000, seed: int = 0):
     circuit = stim.Circuit.from_file(circuit_path)
-    H, L, priors = extract_dem(circuit)
+    H, L, priors = extract_dem_info(circuit, prior_dtype=np.float64)
     priors_f32 = priors.astype(np.float32)
 
     sampler = circuit.compile_detector_sampler(seed=seed)
@@ -74,7 +51,7 @@ def evaluate_circuit(name: str, circuit_path: str, shots: int = 3000, seed: int 
     dt_rs = time.perf_counter() - t0
     ler_rs = float(np.mean(pred_rs != y_true))
     bler_rs = float(np.mean(np.any(pred_rs != y_true, axis=1)))
-    print(f"  * qldpc-rs (OSD-0):       Bit LER = {ler_rs:.4f} ({ler_rs:.2%}), BLER = {bler_rs:.4f} ({bler_rs:.2%}) [{dt_rs:.3f} s]")
+    print(f"  * qldpc-rs (OSD-0, batch):       Bit LER = {ler_rs:.4f} ({ler_rs:.2%}), BLER = {bler_rs:.4f} ({bler_rs:.2%}) [{dt_rs:.3f} s batch]")
 
     if not HAS_LDPC:
         print("  * [!] C++ 'ldpc' package not installed; skipping ldpc OSD-0 and OSD-CS comparisons.")
@@ -95,7 +72,7 @@ def evaluate_circuit(name: str, circuit_path: str, shots: int = 3000, seed: int 
     dt_b0 = time.perf_counter() - t0
     ler_b0 = float(np.mean(pred_b0 != y_true))
     bler_b0 = float(np.mean(np.any(pred_b0 != y_true, axis=1)))
-    print(f"  * ldpc (OSD-0):           Bit LER = {ler_b0:.4f} ({ler_b0:.2%}), BLER = {bler_b0:.4f} ({bler_b0:.2%}) [{dt_b0:.3f} s]")
+    print(f"  * ldpc (OSD-0, 1-shot loop):     Bit LER = {ler_b0:.4f} ({ler_b0:.2%}), BLER = {bler_b0:.4f} ({bler_b0:.2%}) [{dt_b0:.3f} s loop]")
 
     # 3. ldpc OSD-CS order 7
     dec_b7 = BpOsdDecoder(
@@ -112,7 +89,7 @@ def evaluate_circuit(name: str, circuit_path: str, shots: int = 3000, seed: int 
     dt_b7 = time.perf_counter() - t0
     ler_b7 = float(np.mean(pred_b7 != y_true))
     bler_b7 = float(np.mean(np.any(pred_b7 != y_true, axis=1)))
-    print(f"  * ldpc (OSD-CS order 7):  Bit LER = {ler_b7:.4f} ({ler_b7:.2%}), BLER = {bler_b7:.4f} ({bler_b7:.2%}) [{dt_b7:.3f} s]")
+    print(f"  * ldpc (OSD-CS-7, 1-shot loop):  Bit LER = {ler_b7:.4f} ({ler_b7:.2%}), BLER = {bler_b7:.4f} ({bler_b7:.2%}) [{dt_b7:.3f} s loop]")
 
     return ler_rs, bler_rs, ler_b0, bler_b0, ler_b7, bler_b7
 

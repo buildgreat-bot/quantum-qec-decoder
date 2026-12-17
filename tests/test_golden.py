@@ -5,36 +5,7 @@ import pytest
 import stim
 
 from qldpc_rs import QldpcDecoder
-
-
-def extract_dem_info(circuit: stim.Circuit):
-    """Extract parity check matrix H, observable matrix L, and error priors p from Stim circuit."""
-    dem = circuit.detector_error_model()
-    columns = {}
-    priors = []
-    for instruction in dem.flattened():
-        if instruction.type != "error":
-            continue
-        detectors, observables = set(), set()
-        for target in instruction.targets_copy():
-            if target.is_relative_detector_id():
-                detectors ^= {target.val}
-            elif target.is_logical_observable_id():
-                observables ^= {target.val}
-        key = (frozenset(detectors), frozenset(observables))
-        p = instruction.args_copy()[0]
-        if key in columns:
-            q = priors[columns[key]]
-            priors[columns[key]] = q * (1 - p) + p * (1 - q)
-        else:
-            columns[key] = len(priors)
-            priors.append(p)
-    H = np.zeros((dem.num_detectors, len(priors)), dtype=np.uint8)
-    L = np.zeros((dem.num_observables, len(priors)), dtype=np.uint8)
-    for (detectors, observables), j in columns.items():
-        H[list(detectors), j] = 1
-        L[list(observables), j] = 1
-    return H, L, np.asarray(priors, dtype=np.float32)
+from scripts.dem_utils import extract_dem_info
 
 
 @pytest.mark.timeout(60)

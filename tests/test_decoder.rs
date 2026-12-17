@@ -158,3 +158,67 @@ fn test_forced_osd0_multiword() {
     assert_eq!(res65, vec![0]);
     assert_eq!(stat65, vec![true]);
 }
+
+#[test]
+fn test_try_new_validation_errors() {
+    let h = vec![1u8, 1, 0, 1];
+    let l = vec![1u8, 0];
+    let priors = vec![0.05f32, 0.05];
+
+    // Zero dimensions
+    assert!(QldpcDecoder::try_new(0, 2, &[], 1, &l, &priors, 10, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 0, &[], 1, &[], &[], 10, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 0, &[], &priors, 10, 0.625).is_err());
+
+    // Non-binary H / L entries
+    let bad_h = vec![1u8, 2, 0, 1];
+    let bad_l = vec![2u8, 0];
+    assert!(QldpcDecoder::try_new(2, 2, &bad_h, 1, &l, &priors, 10, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &bad_l, &priors, 10, 0.625).is_err());
+
+    // Invalid priors and BP parameters
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &l, &[f32::NAN, 0.05], 10, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &l, &[0.0, 0.05], 10, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &l, &[1.0, 0.05], 10, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &l, &priors, 0, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &l, &priors, 10_001, 0.625).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &l, &priors, 10, 0.0).is_err());
+    assert!(QldpcDecoder::try_new(2, 2, &h, 1, &l, &priors, 10, 1.5).is_err());
+}
+
+#[test]
+fn test_unsatisfiable_syndrome_returns_false_status() {
+    // Rank-deficient H = [[1, 1], [1, 1]] cannot satisfy [1, 0]
+    let h = vec![1u8, 1, 1, 1];
+    let l = vec![1u8, 0];
+    let priors = vec![0.05f32, 0.05];
+    let dec = QldpcDecoder::try_new(2, 2, &h, 1, &l, &priors, 10, 0.625).unwrap();
+
+    let (res, status) = dec.decode_batch_with_status(&[1, 0], 1);
+    assert_eq!(res.len(), 1);
+    assert_eq!(status, vec![false]);
+
+    // All-zero H column space cannot satisfy non-zero syndrome [1]
+    let dec_zero = QldpcDecoder::try_new(1, 2, &[0, 0], 1, &l, &priors, 10, 0.625).unwrap();
+    let (_res0, stat0) = dec_zero.decode_batch_with_status(&[1], 1);
+    assert_eq!(stat0, vec![false]);
+}
+
+#[test]
+fn test_empty_batch_and_degree_zero_variable() {
+    // Var 1 is isolated (deg_v == 0), while check 0 depends only on var 0
+    let h = vec![1u8, 0];
+    let l = vec![0u8, 1];
+    let priors = vec![0.05f32, 0.05];
+    let dec = QldpcDecoder::try_new(1, 2, &h, 1, &l, &priors, 10, 0.625).unwrap();
+
+    // Empty 0-shot batch must return empty buffers without panicking
+    let (empty_res, empty_stat) = dec.decode_batch_with_status(&[], 0);
+    assert!(empty_res.is_empty());
+    assert!(empty_stat.is_empty());
+
+    // Non-zero syndrome triggers BP/OSD on var 0; isolated var 1 stays 0 (decided by prior < 0.5)
+    let (res, stat) = dec.decode_batch_with_status(&[1], 1);
+    assert_eq!(res, vec![0]);
+    assert_eq!(stat, vec![true]);
+}

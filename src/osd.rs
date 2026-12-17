@@ -108,7 +108,6 @@ impl Osd0Decoder {
                         ws.osd_pivot_vectors[p_start + i] = ws.osd_col_vec[i];
                         ws.osd_transform[p_start + i] = ws.osd_comb_vec[i];
                     }
-                    ws.osd_pivot_to_basis_idx[lead_r] = basis_idx;
                     ws.osd_basis_cols.push(v);
                     break;
                 }

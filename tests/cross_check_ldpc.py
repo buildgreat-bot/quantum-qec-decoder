@@ -26,33 +26,11 @@ except ImportError:
 
 from qldpc_rs import QldpcDecoder
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
 
-def extract_dem(circuit: stim.Circuit):
-    dem = circuit.detector_error_model()
-    cols, priors = {}, []
-    for ins in dem.flattened():
-        if ins.type != "error":
-            continue
-        dets, obs = set(), set()
-        for t in ins.targets_copy():
-            if t.is_relative_detector_id():
-                dets ^= {t.val}
-            elif t.is_logical_observable_id():
-                obs ^= {t.val}
-        key = (frozenset(dets), frozenset(obs))
-        p = ins.args_copy()[0]
-        if key in cols:
-            q = priors[cols[key]]
-            priors[cols[key]] = q * (1 - p) + p * (1 - q)
-        else:
-            cols[key] = len(priors)
-            priors.append(p)
-    H = np.zeros((dem.num_detectors, len(priors)), dtype=np.uint8)
-    L = np.zeros((dem.num_observables, len(priors)), dtype=np.uint8)
-    for (dets, obs), j in cols.items():
-        H[list(dets), j] = 1
-        L[list(obs), j] = 1
-    return H, L, np.asarray(priors, dtype=np.float64)
+from scripts.dem_utils import extract_dem_info
 
 
 def run_cross_check(shots: int = 3000, seed: int = 0):
@@ -79,7 +57,7 @@ def run_cross_check(shots: int = 3000, seed: int = 0):
             return False
 
         circuit = stim.Circuit.from_file(path)
-        H, L, priors = extract_dem(circuit)
+        H, L, priors = extract_dem_info(circuit, prior_dtype=np.float64)
 
         q_dec = QldpcDecoder(H, L, priors.astype(np.float32), max_bp_iters=25, bp_alpha=0.625)
         l_dec = BpOsdDecoder(

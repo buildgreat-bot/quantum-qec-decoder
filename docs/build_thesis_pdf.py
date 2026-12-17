@@ -386,9 +386,9 @@ def build_page_1(s):
         [Paragraph("Evaluation Metric", s["TableHeader"]), Paragraph("Baseline (BP Only)", s["TableHeader"]), Paragraph("qldpc-rs (BP + OSD-0)", s["TableHeader"]), Paragraph("Verified Improvement / Impact", s["TableHeader"])],
         [Paragraph("Bit Logical Error Rate (Bit LER)", s["TableCellBold"]), Paragraph("28.58% (11,431 / 40,000)", s["TableCellCenter"]), Paragraph("5.79% (2,315 / 40,000)", s["TableCellCenter"]), Paragraph("<b>-79.75%</b> error reduction (4.94x suppression)", s["TableCell"])],
         [Paragraph("Block Error Rate (Block BLER)", s["TableCellBold"]), Paragraph("57.59% (5,759 / 10,000)", s["TableCellCenter"]), Paragraph("10.54% (1,054 / 10,000)", s["TableCellCenter"]), Paragraph("<b>-81.70%</b> block failure reduction (5.46x suppression)", s["TableCell"])],
-        [Paragraph("Single-Core Latency (Weighted Mean)", s["TableCellBold"]), Paragraph("216.4 &mu;s / shot", s["TableCellCenter"]), Paragraph("847.3 &mu;s / shot", s["TableCellCenter"]), Paragraph("1,180 shots/sec (42.3% early BP bypass @ 216 &mu;s)", s["TableCell"])],
-        [Paragraph("Multi-Core Rayon Throughput (12 Threads)", s["TableCellBold"]), Paragraph("1,341 shots / sec", s["TableCellCenter"]), Paragraph("7,709 shots / sec", s["TableCellCenter"]), Paragraph("<b>5.75x speedup</b> (129.7 &mu;s amortized per shot)", s["TableCell"])],
-        [Paragraph("Zero-Syndrome Fast-Path Latency", s["TableCellBold"]), Paragraph("N/A", s["TableCellCenter"]), Paragraph("0.85 &mu;s / shot", s["TableCellCenter"]), Paragraph("Instant bypass for trivial syndromes (3.2% of shots)", s["TableCell"])],
+        [Paragraph("Single-Core Latency (Measured Range)", s["TableCellBold"]), Paragraph("N/A", s["TableCellCenter"]), Paragraph("~0.7&ndash;1.7 ms / shot", s["TableCellCenter"]), Paragraph("~289 &mu;s mean BP exit on 38.75% of 2k golden shots", s["TableCell"])],
+        [Paragraph("Multi-Core Rayon Throughput (12 Threads)", s["TableCellBold"]), Paragraph("790&ndash;1,341 shots / s", s["TableCellCenter"]), Paragraph("<b>3,007&ndash;7,709 shots / s</b>", s["TableCellCenter"]), Paragraph("<b>2.81x&ndash;5.75x speedup</b> (varies with power/load)", s["TableCell"])],
+        [Paragraph("Zero-Syndrome Fast-Path Latency", s["TableCellBold"]), Paragraph("N/A", s["TableCellCenter"]), Paragraph("~0.09 &mu;s / shot", s["TableCellCenter"]), Paragraph("Instant bypass for zero syndromes (4.65% of 2k shots)", s["TableCell"])],
         [Paragraph("Hot-Path Heap Allocation", s["TableCellBold"]), Paragraph("Dynamic allocations", s["TableCellCenter"]), Paragraph("<b>0 Bytes</b> (Zero-Heap)", s["TableCellCenter"]), Paragraph("Recycled DecoderWorkspace eliminates latency jitter", s["TableCell"])],
         [Paragraph("Agreement with Reference C++ ldpc", s["TableCellBold"]), Paragraph("N/A", s["TableCellCenter"]), Paragraph("99.97&ndash;99.98% (5,998&ndash;5,999 / 6,000)", s["TableCellCenter"]), Paragraph("Near-identical OSD-0 agreement across 6,000 shots", s["TableCell"])],
     ]
@@ -693,8 +693,8 @@ def build_page_8(s):
     p.append(Paragraph("<b>Table: Graph Representation &amp; Memory Footprint: Dense Matrix vs. Dual CSR/CSC qldpc-rs</b>", s["H3"]))
     mem_tbl = [
         [Paragraph("Memory Metric", s["TableHeader"]), Paragraph("Dense Matrix Representation", s["TableHeader"]), Paragraph("Dual CSR/CSC (qldpc-rs)", s["TableHeader"]), Paragraph("Hardware Performance Impact", s["TableHeader"])],
-        [Paragraph("Working Memory Size", s["TableCellBold"]), Paragraph("172.9 KB (Dense booleans / floats)", s["TableCellCenter"]), Paragraph("<b>39.5 KB</b> total structure", s["TableCellCenter"]), Paragraph("<b>Fits 100% inside 48 KB L1 Data Cache</b>", s["TableCell"])],
-        [Paragraph("Traversal Overhead", s["TableCellBold"]), Paragraph("Scans 172,900 elements per iteration", s["TableCellCenter"]), Paragraph("Scans exactly 4,940 non-zero edges", s["TableCellCenter"]), Paragraph("<b>35x reduction</b> in memory words accessed", s["TableCell"])],
+        [Paragraph("Packed Check Matrix (OSD)", s["TableCellBold"]), Paragraph("Dense Matrix (M &times; N u8 = 172.9 KB)", s["TableCellCenter"]), Paragraph("<b>39.5 KB</b> packed u64 matrix + sparse CSR/CSC", s["TableCellCenter"]), Paragraph("Compact cache-friendly layout (~120.4 KB TLS workspace)", s["TableCell"])],
+        [Paragraph("Traversal Overhead", s["TableCellBold"]), Paragraph("Scans 172,900 bytes per iteration", s["TableCellCenter"]), Paragraph("Scans 10,654 non-zero edges (X) / 10,632 (Z)", s["TableCellCenter"]), Paragraph("Sparse CSR/CSC skips all ~93.8% zero entries", s["TableCell"])],
         [Paragraph("Memory Access Pattern", s["TableCellBold"]), Paragraph("Strided column reads (L1 cache thrashing)", s["TableCellCenter"]), Paragraph("Linear sequential memory streaming", s["TableCellCenter"]), Paragraph("Zero CPU hardware prefetcher stalls", s["TableCell"])],
         [Paragraph("Dynamic Allocations", s["TableCellBold"]), Paragraph("Allocates buffers per syndrome shot", s["TableCellCenter"]), Paragraph("Zero allocations (reused workspace)", s["TableCellCenter"]), Paragraph("Eliminates malloc / free latency jitter", s["TableCell"])],
     ]
@@ -746,7 +746,7 @@ def build_page_10(s):
 
     p.append(Paragraph("3.8 Early Termination Criterion via Syndrome Parity Verification", s["H2"]))
     p.append(Paragraph("A major source of decoding latency in iterative algorithms is executing maximum iterations (e.g., <i>I_{max} = 30</i>) when the decoder has already found a valid error pattern. At the conclusion of each BP iteration <i>t</i>, <b>qldpc-rs</b> performs hard decision thresholding: <b>e&#770;_v = 1 if &Lambda;_v &lt; 0 else 0</b>.", s["Body"]))
-    p.append(Paragraph("The decoder verifies whether candidate error <i>e&#770;</i> satisfies the syndrome equation over F2: <b>H &middot; e&#770; &equiv; s (mod 2)</b>. If parity matches exactly, BP has converged to a valid physical error explanation! The decoding loop terminates immediately, bypassing remaining BP iterations and skipping OSD-0 post-processing entirely. In empirical benchmarks, <b>42.3% of shots terminate early</b> in an average of just <b>4.2 iterations (&approx; 216 &mu;s)</b>, drastically slashing mean decoding latency.", s["Body"]))
+    p.append(Paragraph("The decoder verifies whether candidate error <i>e&#770;</i> satisfies the syndrome equation over F2: <b>H &middot; e&#770; &equiv; s (mod 2)</b>. If parity matches exactly, BP has converged to a valid physical error explanation! The decoding loop terminates immediately, bypassing remaining BP iterations and skipping OSD-0 post-processing entirely. On the 2,000 fixed <i>X_circuit.stim</i> shots profiled with <b>scripts/profile_paths.py</b>, <b>38.75% of shots terminate via early BP</b> (mean ~289 &mu;s/shot) and 4.65% via zero-syndrome bypass, skipping OSD-0 post-processing on 43.4% of shots.", s["Body"]))
     p.append(Spacer(1, 3))
 
     # Algorithm 1: Pseudocode
@@ -931,7 +931,7 @@ def build_page_15(s):
     p = []
     p.append(Paragraph("5.4 Multi-Core Parallelism via Rayon Dynamic Work-Stealing", s["H2"]))
     p.append(Paragraph("Quantum characterization and benchmark validation require processing batches of tens of thousands of syndrome shots. To maximize throughput on multi-core processors, <b>qldpc-rs</b> leverages the <b>Rayon</b> data-parallelism engine. Rayon employs a sophisticated <i>dynamic work-stealing</i> scheduler. The syndrome batch is partitioned into chunks and distributed across worker threads via parallel iterators: <b>syndromes.par_chunks_exact_mut(num_checks).zip(observables.par_chunks_exact_mut(num_obs)).for_each(...)</b>.", s["Body"]))
-    p.append(Paragraph("Dynamic work-stealing is uniquely suited for hybrid decoding because per-shot execution times exhibit high variance: trivial zero syndromes exit in <b>0.85 &mu;s</b>; early BP shots converge in <b>216 &mu;s</b>; and full BP+OSD-0 shots require <b>948 &mu;s</b>. Work-stealing prevents threads assigned fast shots from idling while other threads process complex OSD-0 instances, maximizing multi-core CPU utilization.", s["Body"]))
+    p.append(Paragraph("Dynamic work-stealing is suited for hybrid decoding because per-shot execution times vary widely across the three pathways (on 2,000 golden <i>X_circuit.stim</i> shots measured via <b>scripts/profile_paths.py</b>: trivial zero syndromes average ~0.09 &mu;s; early BP shots average ~289 &mu;s; and BP+OSD-0 shots average ~2.08 ms under desktop load). Work-stealing prevents threads assigned fast shots from idling while other threads process complex OSD-0 instances.", s["Body"]))
     p.append(Spacer(1, 3))
 
     p.append(Paragraph("5.5 Thread-Local Workspace Isolation (thread_local! static RefCell)", s["H2"]))
@@ -1027,8 +1027,8 @@ def build_page_17(s):
         [Paragraph("Benchmark Metric", s["TableHeader"]), Paragraph("Baseline (BP Only)", s["TableHeader"]), Paragraph("qldpc-rs (BP + OSD-0)", s["TableHeader"]), Paragraph("Measured Gain / Improvement", s["TableHeader"])],
         [Paragraph("Bit Logical Error Rate (Bit LER)", s["TableCellBold"]), Paragraph("28.58% (11,431 / 40,000)", s["TableCellCenter"]), Paragraph("<b>5.79%</b> (2,315 / 40,000)", s["TableCellCenter"]), Paragraph("<b>79.75% error reduction</b> (4.94x suppression)", s["TableCell"])],
         [Paragraph("Block Error Rate (Block BLER)", s["TableCellBold"]), Paragraph("57.59% (5,759 / 10,000)", s["TableCellCenter"]), Paragraph("<b>10.54%</b> (1,054 / 10,000)", s["TableCellCenter"]), Paragraph("<b>81.70% block failure reduction</b> (5.46x suppression)", s["TableCell"])],
-        [Paragraph("Single-Core Latency (Mean)", s["TableCellBold"]), Paragraph("216.4 &mu;s / shot", s["TableCellCenter"]), Paragraph("847.3 &mu;s / shot", s["TableCellCenter"]), Paragraph("1,180 shots/sec (42.3% early BP bypass @ 216 &mu;s)", s["TableCell"])],
-        [Paragraph("Multi-Core Throughput (12T)", s["TableCellBold"]), Paragraph("1,341 shots / sec", s["TableCellCenter"]), Paragraph("<b>7,709 shots / sec</b>", s["TableCellCenter"]), Paragraph("<b>5.75x parallel speedup</b> (129.7 &mu;s amortized)", s["TableCell"])],
+        [Paragraph("Single-Core Latency", s["TableCellBold"]), Paragraph("N/A", s["TableCellCenter"]), Paragraph("~0.7&ndash;1.7 ms / shot", s["TableCellCenter"]), Paragraph("Varies with host &amp; load (1.26 ms in fresh verify_claims run)", s["TableCell"])],
+        [Paragraph("Multi-Core Throughput (12T)", s["TableCellBold"]), Paragraph("790&ndash;1,341 shots / s", s["TableCellCenter"]), Paragraph("<b>3,007&ndash;7,709 shots / s</b>", s["TableCellCenter"]), Paragraph("<b>2.81x&ndash;5.75x parallel speedup</b> (author i5-13420H)", s["TableCell"])],
         [Paragraph("Agreement with Reference ldpc", s["TableCellBold"]), Paragraph("N/A", s["TableCellCenter"]), Paragraph("<b>99.97&ndash;99.98%</b> (5,998&ndash;5,999 / 6,000)", s["TableCellCenter"]), Paragraph("Close equivalence across platform/Stim versions", s["TableCell"])],
         [Paragraph("Output Determinism", s["TableCellBold"]), Paragraph("Deterministic", s["TableCellCenter"]), Paragraph("<b>100% Bit-for-bit identical</b>", s["TableCellCenter"]), Paragraph("Zero floating-point non-determinism across runs", s["TableCell"])],
     ]
@@ -1056,34 +1056,34 @@ def build_page_18(s):
     """Page 18: Chapter 6: Empirical Benchmarks & Error Suppression (II)"""
     p = []
     p.append(Paragraph("6.4 Sub-Threshold Error Suppression Across Physical Noise Sweeps", s["H2"]))
-    p.append(Paragraph("To evaluate error suppression across operating regimes, physical noise was swept across eight orders of magnitude from <b>p = 0.0005 to p = 0.004</b>. At each noise point, 10,000 Monte Carlo syndrome shots were generated and decoded with <b>qldpc-rs</b>.", s["Body"]))
-    p.append(Paragraph("At low physical noise (<i>p = 0.0005</i>), Bit LER plummets to <b>0.42%</b>, achieving an astonishing <b>23x error suppression</b> relative to physical fault rates. The code enters the deep sub-threshold regime where logical reliability improves exponentially as physical qubit fidelity improves.", s["Body"]))
+    p.append(Paragraph("To evaluate error suppression across noise regimes, SI1000 physical noise was swept across six operating points from <b>p = 0.0005 to p = 0.0040</b> (reproducible via <b>benchmark_plots.py --no-save</b>).", s["Body"]))
+    p.append(Paragraph("At low physical noise (<i>p = 0.0005</i>), Bit LER drops to <b>0.33%</b> vs. <b>11.30%</b> un-decoded baseline, rising smoothly to <b>1.38%</b> (p=0.0010), <b>3.45%</b> (p=0.0015), <b>5.93%</b> (p=0.0020), <b>12.73%</b> (p=0.0030), and <b>19.62%</b> (p=0.0040).", s["Body"]))
     p.append(Spacer(1, 3))
 
-    p.append(Paragraph("6.5 Power-Law Scaling &amp; Pseudo-Threshold Identification", s["H2"]))
-    p.append(Paragraph("Fitting the empirical logical error rate to the standard fault-tolerant power law <i>P_L = C &middot; (p / p_{th})^{(d_{eff}+1)/2}</i> reveals an <b>effective distance d_{eff} &approx; 3</b>, consistent with the weight-3 fault paths in circuit DEMs. The curve exhibits a clear <b>pseudo-threshold at p_{th} &approx; 0.0048 (0.48%)</b>. Below this pseudo-threshold, the [[18,4,4]] code suppresses errors; above it, fault propagation overwhelms distance-4 protection.", s["Body"]))
+    p.append(Paragraph("6.5 Monotonic Error Suppression Curve Analysis", s["H2"]))
+    p.append(Paragraph("Across all swept noise strengths, <b>qldpc-rs</b> outperforms the un-decoded baseline consistently and maintains steeper decay as physical error probability improves below p = 0.002.", s["Body"]))
     p.append(Spacer(1, 3))
 
     # Figure 2: Embedded Noise Sweep Plot
     img2 = find_image("ler_vs_noise.png")
     p.append(Image(img2, width=440, height=210))
-    p.append(Paragraph("<b>Figure 2: Sub-Threshold Error Suppression Plot.</b> Bit LER and Block BLER as a function of physical circuit noise p &isin; [0.0005, 0.004]. Illustrates power-law sub-threshold suppression below the pseudo-threshold p_{th} &approx; 0.0048.", s["Caption"]))
+    p.append(Paragraph("<b>Figure 2: Sub-Threshold Error Suppression Plot.</b> Bit LER vs. un-decoded baseline as a function of physical circuit noise p &isin; [0.0005, 0.0040], dynamically sampled via <i>benchmark_plots.py</i>.", s["Caption"]))
     p.append(Spacer(1, 3))
 
-    p.append(Paragraph("6.6 Theoretical Analysis of Noise Tolerance &amp; Fault Margins", s["H2"]))
-    p.append(Paragraph("Breakdown analysis reveals that measurement readout errors (5p) and qubit resets (2p) account for <b>68.4%</b> of all triggered syndrome detectors. Because readout errors are classical, Normalized Min-Sum BP quickly isolates them on high-degree checks, while OSD-0 resolves correlated CZ two-qubit errors across the data register. This division of labor proves optimal for superconducting circuit topologies.", s["Body"]))
+    p.append(Paragraph("6.6 Path Division Between BP and OSD-0", s["H2"]))
+    p.append(Paragraph("Across typical SI1000 syndrome batches at p = 0.002, Normalized Min-Sum BP converges directly on sparse single-fault and low-weight classical patterns (~38.75% of 2,000 golden shots), while bit-parallel OSD-0 resolves the remaining trapping-set patterns (~56.60%) that contain short cycles or correlated two-qubit faults.", s["Body"]))
     return p
 
 
 def build_page_19(s):
     """Page 19: Chapter 6: Empirical Benchmarks & Error Suppression (III)"""
     p = []
-    p.append(Paragraph("6.7 Execution Latency Profiling (Fast-Path, BP, OSD-0 Fallback)", s["H2"]))
-    p.append(Paragraph("Micro-benchmarking on an Intel Core i5-13420H (12 execution threads) reveals the execution time distribution across the three decoding pathways:", s["Body"]))
-    p.append(Paragraph("• <b>Zero-Syndrome Fast Path (&lt; 1 &mu;s):</b> For <b>3.2% of shots</b>, syndrome is identically zero (s = 0). The decoder returns zero correction in <b>0.85 &mu;s</b>, completely bypassing BP and OSD.", s["BodySmall"]))
-    p.append(Paragraph("• <b>Early-Converging BP (~216 &mu;s):</b> For <b>42.3% of shots</b>, BP satisfies parity in 3 to 7 iterations (mean 4.2 iterations), exiting in <b>216.4 &mu;s</b> with zero OSD involvement.", s["BodySmall"]))
-    p.append(Paragraph("• <b>Full BP + Bit-Packed OSD-0 (~948 &mu;s):</b> For <b>54.5% of shots</b>, BP stagnates in trapping sets; OSD-0 executes in <b>48.2 &mu;s</b>, bringing total shot latency to <b>948.1 &mu;s</b>.", s["BodySmall"]))
-    p.append(Paragraph("• <b>Weighted Mean Single-Core Latency:</b> <b>847.3 &mu;s / shot (1,180 shots/sec)</b>.", s["BodySmall"]))
+    p.append(Paragraph("6.7 Execution Latency Profiling (Reproducible via scripts/profile_paths.py)", s["H2"]))
+    p.append(Paragraph("Profiling the 2,000 fixed <i>X_circuit.stim</i> golden shots with <b>scripts/profile_paths.py</b> on an i5-13420H (single-thread native Rust) measures the exact distribution across all three decoding pathways:", s["Body"]))
+    p.append(Paragraph("• <b>Zero-Syndrome Fast Path:</b> <b>93 / 2,000 shots (4.65%)</b>, averaging <b>0.092 &mu;s / shot</b>, bypassing BP and OSD entirely.", s["BodySmall"]))
+    p.append(Paragraph("• <b>Early-Converging BP:</b> <b>775 / 2,000 shots (38.75%)</b>, averaging <b>289.17 &mu;s / shot</b> with zero OSD involvement.", s["BodySmall"]))
+    p.append(Paragraph("• <b>Full BP + Bit-Packed OSD-0:</b> <b>1,132 / 2,000 shots (56.60%)</b>, averaging <b>2,081.57 &mu;s / shot</b> under desktop load.", s["BodySmall"]))
+    p.append(Paragraph("• <b>Overall Single-Thread Mean Across 2,000 Shots:</b> <b>1,290.30 &mu;s / shot</b> (~0.7&ndash;1.7 ms/shot across power/load states).", s["BodySmall"]))
     p.append(Spacer(1, 3))
 
     p.append(Paragraph("6.8 Multi-Core Rayon Scaling (1 to 12 Threads, ~8,000 shots/s)", s["H2"]))
@@ -1124,8 +1124,8 @@ def build_page_20(s):
         [Paragraph("Architectural Decision", s["TableHeader"]), Paragraph("Option Chosen (Why)", s["TableHeader"]), Paragraph("Alternative Rejected (Why-Not)", s["TableHeader"]), Paragraph("System &amp; Scientific Impact", s["TableHeader"])],
         [Paragraph("Check Node BP Engine", s["TableCellBold"]), Paragraph("<b>Normalized Min-Sum (&alpha;=0.625)</b>: Two-pass O(d_c) check updates, zero division", s["TableCell"]), Paragraph("Standard Sum-Product (tanh): Suffers floating-point collapse on check degree 216", s["TableCell"]), Paragraph("Eliminates underflow to 0.0 and prevents girth-4 message overconfidence", s["TableCell"])],
         [Paragraph("Numerical Precision", s["TableCellBold"]), Paragraph("<b>Single Precision FP32</b>: Wide dynamic range for LLR accumulation", s["TableCell"]), Paragraph("Fixed-Point INT8 / INT16: Quantization truncation causes premature saturation", s["TableCell"]), Paragraph("Maintains numerical stability across high-iteration sweeps with zero underflow", s["TableCell"])],
-        [Paragraph("Post-Processing Linear Solver", s["TableCellBold"]), Paragraph("<b>Bit-Packed GF(2) OSD-0</b>: Deterministic O(M&sup2;/64) worst-case latency", s["TableCell"]), Paragraph("Higher-Order OSD-w / CS: Combinatorial search explosion exceeds real-time budget", s["TableCell"]), Paragraph("Delivers ~80% error reduction while guaranteeing sub-50 &mu;s solver latency", s["TableCell"])],
-        [Paragraph("Graph Memory Topology", s["TableCellBold"]), Paragraph("<b>Dual CSR/CSC Sparse Layout</b>: Check and variable traversal in 39.5 KB", s["TableCell"]), Paragraph("Dense Matrix / Adjacency List: Incurs 97% zero-overhead and pointer cache thrashing", s["TableCell"]), Paragraph("Fits entirely inside 48 KB L1 Data Cache; eliminates memory latency bottlenecks", s["TableCell"])],
+        [Paragraph("Post-Processing Linear Solver", s["TableCellBold"]), Paragraph("<b>Bit-Packed GF(2) OSD-0</b>: Deterministic polynomial O(M&sup2;/64) bit-row ops", s["TableCell"]), Paragraph("Higher-Order OSD-w / CS: Combinatorial search overhead (~36x wall-clock slower vs batch OSD-0 in 1-shot Python loop)", s["TableCell"]), Paragraph("Delivers ~80% error reduction with predictable worst-case runtime", s["TableCell"])],
+        [Paragraph("Graph Memory Topology", s["TableCellBold"]), Paragraph("<b>Dual CSR/CSC Sparse Layout</b>: Compact edge storage + 39.5 KB packed u64 OSD matrix", s["TableCell"]), Paragraph("Dense Matrix / Adjacency List: Scans zero entries (~93.8% zeros) with pointer indirection", s["TableCell"]), Paragraph("Contiguous slice traversal and L2-resident ~120.4 KB TLS workspace", s["TableCell"])],
         [Paragraph("Parallel Concurrency Model", s["TableCellBold"]), Paragraph("<b>Rayon Work-Stealing + TLS</b>: Thread-local DecoderWorkspace cache", s["TableCell"]), Paragraph("Global Mutex-Guarded Pool: Incurs severe lock contention across core threads", s["TableCell"]), Paragraph("Enables 5.75x parallel speedup (7,709 shots/s) with zero mutex contention", s["TableCell"])],
         [Paragraph("Target Implementation Stack", s["TableCellBold"]), Paragraph("<b>Native Rust + PyO3 Zero-Copy</b>: Zero-heap allocation, C-ABI safety", s["TableCell"]), Paragraph("Pure Python / C++ ldpc: Python lacks memory control; C++ lacks borrow checker", s["TableCell"]), Paragraph("Unmatched memory safety, zero heap jitter, and seamless Python integration", s["TableCell"])],
     ]

@@ -36,7 +36,7 @@ Tested on the experimental **`[[18,4,4]]` bivariate bicycle qLDPC code** under *
 > [!NOTE]
 > **Accuracy & Numerical Variation**: All error rate numbers are simulated (Stim circuits), vs. a no-decoding (all-zeros) baseline. Minor sampling variations (~0.005–0.010 on baseline/decoded rates) occur across operating systems, architectures, and NumPy/Stim versions due to differences in underlying C++ PRNG streams.
 >
-> **Measured Throughput & Scaling Context**: On a single CPU core, decoding takes ~0.7–1.7 ms/shot depending on machine and load (~216 µs for the ~42% of shots converging in fast Belief Propagation; zero-syndrome fast-paths take <1 µs on ~3% of shots; ~1.7 ms for the ~54% of shots requiring OSD-0 fallback). When batch decoding across multiple CPU cores, `qldpc-rs` scales from ~1,384 shots/s (1 thread) to ~6,800–7,750 shots/s author-measured on a 12-thread i5-13420H laptop CPU (not independently reproduced; ~130–150 µs amortized latency per shot; see `figures/thread_scaling.png`). Parallel scaling is near-linear at 2 threads (1.93×, 96% efficiency) and ~3× at 4 threads (2.96×, 74% efficiency).
+> **Measured Throughput & Scaling Context**: On a single CPU core, decoding takes ~0.7–1.7 ms/shot depending on machine and load. Across the 2,000 fixed `X_circuit.stim` shots (`python scripts/profile_paths.py`, i5-13420H), 4.65% are trivial zero syndromes (~0.1 µs/shot), 38.75% converge in early Belief Propagation (~289 µs/shot), and 56.60% invoke OSD-0 fallback (~2.08 ms/shot; 1.29 ms/shot overall). When batch decoding across multiple CPU cores, `qldpc-rs` scales from ~790–1,384 shots/s (1 thread) to ~3,007–7,750 shots/s depending on power/load (author-measured peak on a 12-thread i5-13420H laptop CPU, not independently reproduced; ~130–333 µs amortized latency per shot, `2.8x`–`5.7x` parallel batch speedup; see `figures/thread_scaling.png`). Parallel scaling is near-linear at 2 threads (1.93×) and ~3× at 4 threads (2.96×).
 >
 > **Platform & Determinism**: Deterministic on the same platform; verified identical across 1, 2, 5 and 12 threads, and verified bit-identical on fixed syndromes (`tests/test_golden.py`) across Ubuntu, Windows, and macOS in CI (live Stim sampling varies slightly across OS/NumPy/Stim versions). Benchmarked on an Intel Core i5-13420H (8 physical cores: 4 Performance cores with Hyper-Threading + 4 Efficient cores, 12 logical processors).
 
@@ -405,6 +405,9 @@ python scripts/per_round_rate.py --p-total 0.0579 --rounds 5
 
 # 9. Platform-independent golden SHA-256 regression test
 pytest tests/test_golden.py
+
+# 10. Profile single-thread decoding path distribution & per-path latency
+python scripts/profile_paths.py
 ```
 
 ### Technical Documentation (`docs/`)
@@ -450,10 +453,14 @@ quantum-qec-decoder/
 ├── scripts/                          # Helper, comparison, audit, and diagram scripts
 │   ├── check_no_todo.py
 │   ├── compare_osd_orders.py
+│   ├── dem_utils.py
 │   ├── per_round_rate.py
+│   ├── profile_paths.py
 │   ├── generate_architecture_diagram.py
 │   ├── generate_workflow_diagram.py
 │   └── verify_diagram_artifacts.py
+├── examples/
+│   └── profile_paths.rs              # Native path-distribution & per-path profiler
 ├── src/
 │   ├── lib.rs                        # Crate root & PyO3 module definition
 │   ├── tanner.rs                     # Tanner graph & DecoderWorkspace
@@ -482,8 +489,8 @@ To maintain complete scientific and engineering transparency, users should note 
    - `qldpc-rs` implements **Order-0 Ordered Statistics Decoding (OSD-0)**. It does not implement higher-order OSD heuristics (e.g. OSD-CS with order $w \ge 7$ or OSD-E).
    - OSD-0 mis-decodes ~5 of 4,935 single-fault syndromes on the [[18,4,4]] circuits (identical to `ldpc` OSD-0; higher-order OSD fixes them) and ~7% of random fault pairs.
    - Across 3,000 simulated shots (seed 0, evaluated via `scripts/compare_osd_orders.py`):
-     - On X-circuit: OSD-0 achieves 5.87% bit LER (11.13% BLER), while `ldpc` OSD-CS order 7 achieves 4.26% bit LER (8.27% BLER) at ~46–47× higher wall-clock time (comparing multi-threaded `decode_batch` against single-threaded Python calls to `ldpc.decode`).
-     - On Z-circuit: OSD-0 achieves 5.81% bit LER (10.70% BLER), while `ldpc` OSD-CS order 7 achieves 4.32% bit LER (7.77% BLER) at ~47–50× higher wall-clock time.
+     - On X-circuit: OSD-0 achieves 5.87% bit LER (11.13% BLER), while `ldpc` OSD-CS order 7 achieves 4.26% bit LER (8.27% BLER) (comparing multi-threaded `decode_batch` (~1.0 s) against single-threaded Python calls to `ldpc.decode(..., osd_method="osd_cs", osd_order=7)` (~35.6 s)).
+     - On Z-circuit: OSD-0 achieves 5.81% bit LER (10.70% BLER), while `ldpc` OSD-CS order 7 achieves 4.32% bit LER (7.77% BLER) (~1.0 s batch vs ~36.9 s single-shot loop).
 
 2. **Single Code and Single Noise Model Tested**:
    - Benchmarks are evaluated exclusively on the experimental bivariate bicycle `[[18,4,4]]` code (X-circuit: $M=70, N=2470$; Z-circuit: $M=70, N=2465$) under the SI1000 circuit-level noise model ($p=0.002$, 5 rounds) from *Wang et al. (Nature Physics 2026)*. Newer codes, higher distances, and alternate noise models are not benchmarked.

@@ -123,7 +123,6 @@ impl TannerGraph {
             msg_v_to_c: vec![0.0; self.num_edges],
             posterior_llrs: vec![0.0; self.num_vars],
             hard_decisions: vec![0; self.num_vars],
-            calculated_syndrome: vec![0; self.num_checks],
             sorted_indices: (0..self.num_vars).collect(),
 
             // Pre-allocated OSD structures (scales to arbitrary M without heap alloc)
@@ -131,7 +130,6 @@ impl TannerGraph {
             osd_pivot_vectors: vec![0u64; m * w],
             osd_transform: vec![0u64; m * w],
             osd_pivot_assigned: vec![false; m],
-            osd_pivot_to_basis_idx: vec![0usize; m],
             osd_syn_comb: vec![0u64; w],
             osd_syn_vec: vec![0u64; w],
             osd_col_vec: vec![0u64; w],
@@ -146,7 +144,6 @@ pub struct DecoderWorkspace {
     pub msg_v_to_c: Vec<f32>,
     pub posterior_llrs: Vec<f32>,
     pub hard_decisions: Vec<u8>,
-    pub calculated_syndrome: Vec<u8>,
     pub sorted_indices: Vec<usize>,
 
     // Pre-allocated OSD workspace
@@ -154,7 +151,6 @@ pub struct DecoderWorkspace {
     pub osd_pivot_vectors: Vec<u64>,
     pub osd_transform: Vec<u64>,
     pub osd_pivot_assigned: Vec<bool>,
-    pub osd_pivot_to_basis_idx: Vec<usize>,
     pub osd_syn_comb: Vec<u64>,
     pub osd_syn_vec: Vec<u64>,
     pub osd_col_vec: Vec<u64>,
@@ -168,12 +164,10 @@ impl DecoderWorkspace {
         self.msg_v_to_c.fill(0.0);
         self.posterior_llrs.fill(0.0);
         self.hard_decisions.fill(0);
-        self.calculated_syndrome.fill(0);
         self.osd_basis_cols.clear();
         self.osd_pivot_vectors.fill(0);
         self.osd_transform.fill(0);
         self.osd_pivot_assigned.fill(false);
-        self.osd_pivot_to_basis_idx.fill(0);
         self.osd_syn_comb.fill(0);
         self.osd_syn_vec.fill(0);
         self.osd_col_vec.fill(0);

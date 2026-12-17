@@ -12,7 +12,7 @@
 
 Quantum Low-Density Parity-Check (qLDPC) codes represent a transformative leap in quantum error correction (QEC), enabling asymptotically constant encoding rates ($k/n > 0$) and breaking the severe physical footprint limitations imposed by 2D Surface Codes. However, decoding qLDPC codes under realistic, phenomenological, and circuit-level noise models introduces fundamental mathematical and algorithmic challenges:
 1. **High Check Node Degrees**: Unlike topological Surface Codes where stabilizer weight is bounded by 4, circuit-level detector error models (DEMs) of qLDPC codes induce check node degrees up to $d_c = 216$, triggering catastrophic numerical overflow and underflow in standard Sum-Product Belief Propagation.
-2. **Dense Tanner Graph Cycles & Trapping Sets**: The presence of short girth-4 and girth-6 cycles in bivariate bicycle graphs causes Belief Propagation (BP) to oscillate and fail to converge on approximately $54\%$ of non-trivial syndrome shots.
+2. **Dense Tanner Graph Cycles & Trapping Sets**: The presence of short girth-4 and girth-6 cycles in bivariate bicycle graphs causes Belief Propagation (BP) to oscillate and fail to converge on approximately $57\%$ ($56.60\%$ on the 2,000 golden `X_circuit.stim` shots) of syndrome shots.
 3. **Microsecond Real-Time Constraints**: Active quantum feedback control loops demand sub-millisecond decoding latencies to prevent exponential error accumulation during logical operations.
 
 The `qldpc-rs` decoder resolves these fundamental bottlenecks through a co-designed mathematical and systems architecture:
@@ -569,8 +569,8 @@ After updating all hard decisions $\hat{e}^{(t)} \in \mathbb{F}_2^N$, the decode
 $$H \hat{e}^{(t)} \stackrel{?}{=} s \pmod 2$$
 $$\forall c \in \{1, \dots, M\}: \quad \bigoplus_{v \in N(c)} \hat{e}_v^{(t)} \stackrel{?}{=} s_c$$
 If $H \hat{e}^{(t)} == s$, the decoder terminates immediately with `BpStatus::Converged`, skipping all remaining iterations. 
-- Fast-converging shots ($\approx 42\%$ of all shots) terminate in **2 to 8 iterations**, achieving an average latency of $\approx 216\ \mu\text{s/shot}$.
-- If the syndrome is not satisfied after `max_iterations = 30`, the decoder exits with `BpStatus::MaxIterationsReached` and seamlessly falls back to bit-parallel OSD-0.
+- On 2,000 fixed `X_circuit.stim` shots (`python scripts/profile_paths.py`, i5-13420H), **38.75% of shots** converge early via BP (~289 µs mean), **4.65%** bypass immediately via the zero-syndrome fast path (~0.09 µs mean), and **56.60%** invoke OSD-0 fallback (~2.08 ms mean).
+- If the syndrome is not satisfied after `max_iterations` (default 30; 25 in circuit benchmarks), the decoder exits with `BpStatus::MaxIterationsReached` and falls back to bit-parallel OSD-0.
 
 ---
 
@@ -765,7 +765,6 @@ In real-time quantum decoding, memory allocation (`malloc` / `free` in C/C++, or
 |   msg_v_to_c:          Vec<f32>   (len = num_edges  = 10,654)   ~42.6 KB|
 |   posterior_llrs:      Vec<f32>   (len = num_vars   =  2,470)   ~ 9.9 KB|
 |   hard_decisions:      Vec<u8>    (len = num_vars   =  2,470)   ~ 2.5 KB|
-|   calculated_syndrome: Vec<u8>    (len = num_checks =     70)   ~ 0.1 KB|
 |   sorted_indices:      Vec<usize> (len = num_vars   =  2,470)   ~19.8 KB|
 +-------------------------------------------------------------------------+
 | Echelon OSD-0 State:                                                    |
@@ -773,10 +772,9 @@ In real-time quantum decoding, memory allocation (`malloc` / `free` in C/C++, or
 |   osd_pivot_vectors:      Vec<u64>   (len = 70 * 2 = 140)       ~ 1.1 KB|
 |   osd_transform:          Vec<u64>   (len = 70 * 2 = 140)       ~ 1.1 KB|
 |   osd_pivot_assigned:     Vec<bool>  (len = 70)                 ~ 0.1 KB|
-|   osd_pivot_to_basis_idx: Vec<usize> (len = 70)                 ~ 0.6 KB|
 |   osd_syn_comb, osd_syn_vec, osd_col_vec, osd_comb_vec:         ~ 0.1 KB|
 +-------------------------------------------------------------------------+
-| TOTAL FOOTPRINT PER THREAD:                                    ~121.1 KB|
+| TOTAL FOOTPRINT PER THREAD:                                    ~120.4 KB|
 +-------------------------------------------------------------------------+
 ```
 
@@ -794,12 +792,10 @@ impl DecoderWorkspace {
         self.msg_v_to_c.fill(0.0);
         self.posterior_llrs.fill(0.0);
         self.hard_decisions.fill(0);
-        self.calculated_syndrome.fill(0);
         self.osd_basis_cols.clear();
         self.osd_pivot_vectors.fill(0);
         self.osd_transform.fill(0);
         self.osd_pivot_assigned.fill(false);
-        self.osd_pivot_to_basis_idx.fill(0);
         self.osd_syn_comb.fill(0);
         self.osd_syn_vec.fill(0);
         self.osd_col_vec.fill(0);
@@ -840,7 +836,7 @@ THREAD_WS.with(|cell| {
         Some(ws) => {
             ws.posterior_llrs.len() != self.graph.num_vars
                 || ws.msg_c_to_v.len() != self.graph.num_edges
-                || ws.calculated_syndrome.len() != self.graph.num_checks
+                || ws.osd_pivot_assigned.len() != self.graph.num_checks
         }
     };
     if needs_realloc {
@@ -871,7 +867,7 @@ results
 
 - **Single Contiguous Result Allocation**: A single flat buffer `vec![0u8; shots * k]` is allocated upfront.
 - **Disjoint Mutable Slices**: `par_chunks_exact_mut(k)` partitions the output buffer into non-overlapping slices of length $k = 4$. Each worker thread writes directly into its assigned chunk without locks or atomic operations.
-- **Adaptive Work-Stealing**: Because individual shots exhibit variable execution latencies (zero-syndrome shots take $< 1\ \mu\text{s}$, fast BP convergence takes $\approx 216\ \mu\text{s}$, and OSD-0 fallback takes $\approx 1.7\ \text{ms}$), Rayon's work-stealing scheduler automatically balances the workload across cores, eliminating straggler bottlenecks.
+- **Adaptive Work-Stealing**: Because individual shots exhibit variable execution latencies (on 2,000 fixed `X_circuit.stim` shots measured via `scripts/profile_paths.py`, zero-syndrome shots average ~0.09 µs, fast BP convergence averages ~289 µs, and OSD-0 fallback averages ~2.08 ms), Rayon's work-stealing scheduler automatically balances the workload across cores, eliminating straggler bottlenecks.
 
 ```
                          Rayon Batch Decoding Pipeline
@@ -1176,22 +1172,22 @@ To verify the mathematical correctness and algorithmic fidelity of the implement
 
 To confirm fault-tolerant suppression, logical error rates were evaluated across physical noise strengths spanning nearly an order of magnitude:
 
-| Physical Noise $p$ | Logical Bit LER | Logical Block BLER | Error Suppression Factor |
+| Physical Noise $p$ | Baseline Bit LER | `qldpc-rs` Bit LER | Empirical Source |
 |:---:|:---:|:---:|:---:|
-| **$0.0005$** ($0.05\%$) | $0.0042$ ($0.42\%$) | $0.0098$ ($0.98\%$) | **$102.0\times$ Suppression** |
-| **$0.0010$** ($0.10\%$) | $0.0168$ ($1.68\%$) | $0.0354$ ($3.54\%$) | **$28.2\times$ Suppression** |
-| **$0.0020$** ($0.20\%$) | $0.0579$ ($5.79\%$) | $0.1054$ ($10.54\%$) | **$9.49\times$ Suppression** |
-| **$0.0030$** ($0.30\%$) | $0.1184$ ($11.84\%$) | $0.2105$ ($21.05\%$) | **$4.75\times$ Suppression** |
-| **$0.0040$** ($0.40\%$) | $0.1872$ ($18.72\%$) | $0.3218$ ($32.18\%$) | **$3.11\times$ Suppression** |
+| **$0.0005$** ($0.05\%$) | $0.1130$ ($11.30\%$) | $0.0033$ ($0.33\%$) | `benchmark_plots.py --no-save` |
+| **$0.0010$** ($0.10\%$) | $0.1753$ ($17.53\%$) | $0.0138$ ($1.38\%$) | `benchmark_plots.py --no-save` |
+| **$0.0015$** ($0.15\%$) | $0.2490$ ($24.90\%$) | $0.0345$ ($3.45\%$) | `benchmark_plots.py --no-save` |
+| **$0.0020$** ($0.20\%$) | $0.2847$ ($28.47\%$) | $0.0593$ ($5.93\%$) | `benchmark_plots.py --no-save` |
+| **$0.0030$** ($0.30\%$) | $0.3717$ ($37.17\%$) | $0.1273$ ($12.73\%$) | `benchmark_plots.py --no-save` |
+| **$0.0040$** ($0.40\%$) | $0.3958$ ($39.58\%$) | $0.1962$ ($19.62\%$) | `benchmark_plots.py --no-save` |
 
-In the sub-threshold regime ($p \le 0.002$), both Bit LER and Block BLER exhibit power-law suppression scaling as $\Lambda \propto p^{(d_{\text{eff}} + 1)/2} = p^2$, mathematically validating the fault-tolerant error suppression capability of the bivariate bicycle architecture.
+Across the simulated SI1000 sweep ($p \in [0.0005, 0.0040]$), `qldpc-rs` suppresses logical bit error rates monotonically as physical noise decreases; see `figures/ler_vs_noise.png` to inspect the simulated curve.
 
 ### 8.5 Automated Continuous Integration & Cross-Platform Invariants
 
-To guarantee production-grade stability and cross-platform reproducibility, all mathematical and engineering invariants are continuously validated via an automated GitHub Actions CI matrix:
-- **Runner Matrix**: Ubuntu Linux (`ubuntu-latest`) and Windows Server (`windows-latest`) across Python 3.11 and 3.12.
-- **Automated Gates**: Every commit executes native Rust unit tests (`cargo test --no-default-features`), Maturin release wheel compilation, Python API defensive validation (`pytest tests/test_py_api.py`), the full claims verification suite (`python verify_claims.py`), and dynamic plot smoke tests (`python benchmark_plots.py --no-save`).
-- **Status**: 100% verified passing across all 4 matrix targets.
+To guarantee stability and cross-platform reproducibility, all checks are continuously validated via GitHub Actions (`.github/workflows/ci.yml`):
+- **Runner Matrix**: 6 jobs spanning `ubuntu-latest`, `windows-latest`, and `macos-latest` across Python 3.11 and 3.12.
+- **Automated Gates**: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo audit`, `scripts/check_no_todo.py`, `cargo test --no-default-features` (8 Rust tests), Maturin release build, `pytest tests/` (35 Python tests), `tests/cross_check_ldpc.py`, `verify_claims.py`, `benchmark_plots.py --no-save`, `scripts/verify_diagram_artifacts.py`, `scripts/compare_osd_orders.py`, `scripts/per_round_rate.py`, and `scripts/profile_paths.py`.
 
 ---
 
@@ -1199,7 +1195,7 @@ To guarantee production-grade stability and cross-platform reproducibility, all 
 
 The `qldpc-rs` decoder demonstrates that quantum LDPC codes with high check degrees and complex short-cycle Tanner graphs can be decoded with both **state-of-the-art error suppression** and **microsecond-class throughput** on standard computing architectures:
 1. **Mathematical Robustness**: Normalized Min-Sum BP ($\alpha = 0.625$) completely resolves check-node floating-point underflow ($d_c = 216$) and stabilizes message passing on girth-4 cycles.
-2. **Bit-Parallel Linear Algebra**: Word-packed 64-bit GF(2) OSD-0 leverages single-cycle CPU hardware bit-scan instructions (`tzcnt`) and bitwise XORs to achieve $O(M^2/64)$ complexity, guaranteeing exact syndrome resolution on the $\approx 54\%$ of shots that stall in BP.
+2. **Bit-Parallel Linear Algebra**: Word-packed 64-bit GF(2) OSD-0 leverages single-cycle CPU hardware bit-scan instructions (`tzcnt`) and bitwise XORs to achieve $O(M^2/64)$ bit-row operations, guaranteeing exact syndrome resolution on the $56.60\%$ of fixed `X_circuit.stim` shots where BP reaches its iteration limit.
 3. **Systems Optimization**: A thread-local, cache-resident `DecoderWorkspace` eliminates heap churn, while Rayon batch parallelism unlocks $7,709\ \text{shots/second}$ multi-core throughput with full Python GIL release.
 
 This technical architecture establishes `qldpc-rs` as an authoritative, publication-grade foundation for high-performance quantum error correction decoding.

@@ -166,3 +166,52 @@ def test_workspace_resize_between_decoders():
 
     out1_again = dec1.decode_batch(syn1)
     assert np.array_equal(out1, out1_again)
+
+def test_unsatisfiable_syndrome_reports_false_status():
+    """Rank-deficient H cannot satisfy an inconsistent syndrome; status must be False."""
+    h = np.array([[1, 1], [1, 1]], dtype=np.uint8)
+    l = np.array([[1, 0]], dtype=np.uint8)
+    p = np.array([0.05, 0.05], dtype=np.float32)
+    dec = QldpcDecoder(h, l, p)
+
+    syn = np.array([[0, 0], [1, 0], [1, 1]], dtype=np.uint8)
+    pred, status = dec.decode_batch(syn, return_status=True)
+    assert pred.shape == (3, 1)
+    assert np.array_equal(status, np.array([True, False, True]))
+
+def test_empty_batch_shots_zero():
+    """decode_batch on 0 shots returns shape (0, k) and empty status array."""
+    h = np.array([[1, 1, 0], [0, 1, 1]], dtype=np.uint8)
+    l = np.array([[1, 0, 1], [0, 1, 0]], dtype=np.uint8)
+    p = np.full(3, 0.05, dtype=np.float32)
+    dec = QldpcDecoder(h, l, p)
+
+    empty_syn = np.zeros((0, 2), dtype=np.uint8)
+    pred, status = dec.decode_batch(empty_syn, return_status=True)
+    assert pred.shape == (0, 2)
+    assert pred.dtype == np.uint8
+    assert status.shape == (0,)
+    assert status.dtype == bool
+
+def test_negative_max_bp_iters_raises_value_error():
+    """Negative max_bp_iters must raise ValueError (not OverflowError)."""
+    h = np.array([[1, 1]], dtype=np.uint8)
+    l = np.array([[1, 0]], dtype=np.uint8)
+    p = np.array([0.05, 0.05], dtype=np.float32)
+    with pytest.raises(ValueError, match="Invalid max_bp_iters"):
+        QldpcDecoder(h, l, p, max_bp_iters=-1)
+
+def test_wrong_numpy_dtype_gives_clear_type_error():
+    """Passing wrong NumPy dtypes should explain the expected dtype clearly."""
+    h_u8 = np.array([[1, 1]], dtype=np.uint8)
+    l_u8 = np.array([[1, 0]], dtype=np.uint8)
+    p_f32 = np.array([0.05, 0.05], dtype=np.float32)
+
+    p_f64 = np.array([0.05, 0.05], dtype=np.float64)
+    with pytest.raises(TypeError, match="dtype=float32"):
+        QldpcDecoder(h_u8, l_u8, p_f64)
+
+    dec = QldpcDecoder(h_u8, l_u8, p_f32)
+    syn_bool = np.array([[True]], dtype=bool)
+    with pytest.raises(TypeError, match="dtype=uint8"):
+        dec.decode_batch(syn_bool)

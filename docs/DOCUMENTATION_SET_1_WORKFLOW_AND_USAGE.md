@@ -109,10 +109,10 @@ Empirically validated on an Intel Core i5-13420H architecture (12 logical proces
 | **Error Rate** | **Block-Level BLER (Frame Error Rate)**| 0.5759 (57.59%) | **0.1054 (10.54%)** | **81.70% error reduction** |
 | **Latency** | **Single-Core Latency (1 Thread)** | — | **~0.7–1.7 ms / shot** | Author-measured (varies by machine & load) |
 | **Throughput** | **Multi-Core Throughput (12 Threads)** | — | **~6,800–7,750 shots / second** | Author-measured on i5-13420H CPU |
-| **Scaling** | **Parallel Speedup (1T $\to$ 12T)** | 1.00× (1,341 s/s) | **5.75× (7,709 s/s)** | Dynamic Rayon load balancing |
-| **Algorithmic** | **BP Convergence Fraction** | — | **~42% of shots** | Converges in 2–8 iterations (~216 µs) |
-| **Algorithmic** | **OSD-0 Fallback Fraction** | — | **~54% of shots** | Resolves trapping sets (~1.7 ms) |
-| **Algorithmic** | **Zero-Syndrome Fast Path** | — | **~3% of shots** | Short-circuits in $< 1\,\mu\text{s}$ |
+| **Scaling** | **Parallel Speedup (1T $\to$ 12T)** | 1.00× (790–1,341 s/s) | **2.81×–5.75× (3,007–7,709 s/s)** | Dynamic Rayon load balancing |
+| **Algorithmic** | **BP Convergence Fraction** | — | **38.75% of shots** | Converges early (~289 µs mean on 2k shots) |
+| **Algorithmic** | **OSD-0 Fallback Fraction** | — | **56.60% of shots** | Resolves trapping sets (~2.08 ms mean) |
+| **Algorithmic** | **Zero-Syndrome Fast Path** | — | **4.65% of shots** | Short-circuits in $< 1\,\mu\text{s}$ (~0.09 µs) |
 | **Fidelity** | **Agreement with C++ `ldpc`** | — | **99.97–99.98% (5,998–5,999 / 6,000)** | Varies slightly by platform & Stim version |
 
 ---
@@ -177,7 +177,7 @@ The repository provides automated tools for reproducible verification and benchm
 - **`verify_claims.py`**: Executes an end-to-end automated claim verification suite validating error suppression (>78%), single-core latency (~0.7-1.7 ms), multi-core throughput (~6,800-7,750 shots/s), determinism, and API validation.
 - **`benchmark_threads.py`**: Measures Rayon concurrency scaling across 1, 2, 4, 8, and 12 threads on batch workloads.
 - **`scripts/compare_osd_orders.py`**: Compares `qldpc-rs` (OSD-0) against Joschka Roffe's C++ `ldpc` package (OSD-0 and OSD-CS order 7) across 3,000 shots.
-- **`scripts/per_round_rate.py`**: Converts multi-round logical error rates to approximate per-round error rates using the analytical flip probability formula.
+- **`scripts/profile_paths.py`** & **`examples/profile_paths.rs`**: Profiles single-thread decoding path distribution (zero-syndrome, BP convergence, OSD-0 fallback) and per-path mean latency across the 2,000 golden shots.
 
 ### 2.3 The `qldpc-rs` Native Rust Crate
 
@@ -217,8 +217,8 @@ High-resolution benchmark figures are generated in `qldpc-rs/figures/`:
 | `qldpc-rs/scripts/generate_workflow_diagram.py` | Asset Generator | Python | Standalone script producing publication-grade tiered workflow PNG (4800x3300) and SVG. |
 | `qldpc-rs/scripts/verify_diagram_artifacts.py` | Quality Assurance | Python | Automated assertion suite verifying dimensions, 300-DPI density, dark header orientation, and Unicode encoding across all diagrams. |
 | `.github/workflows/ci.yml` | CI / DevOps | YAML | Automated GitHub Actions CI workflow testing formatting, clippy, `cargo audit`, native Rust cargo tests, Maturin wheel compilation, pytest suite, golden hash check, claims verification, and dry-run plots across Ubuntu, Windows, and macOS runners. |
-| `tests/test_decoder.rs` | Native Tests | Rust | Unit tests executed via `cargo test` (`5` tests). Verifies zero-syndrome handling, dynamic workspace resizing, 5-bit repetition single faults, forced OSD-0 fallback, and multi-word OSD-0. |
-| `tests/test_py_api.py` | Unit Tests | Python | Pytest API validation suite (`26` tests). Asserts rejection of non-binary matrices/syndromes, non-C-contiguous buffers, dimension mismatches, parameter bounds, and `return_status=True`. |
+| `tests/test_decoder.rs` | Native Tests | Rust | Unit tests executed via `cargo test` (`8` tests). Verifies `try_new` bounds validation, zero-syndrome handling, dynamic workspace resizing, unsatisfiable syndromes (`status == false`), empty batches (`shots == 0`), degree-0 variables, 5-bit repetition single faults, forced OSD-0 fallback, and multi-word OSD-0. |
+| `tests/test_py_api.py` | Unit Tests | Python | Pytest API validation suite (`30` tests). Asserts rejection of non-binary matrices/syndromes, non-C-contiguous buffers, dimension mismatches, parameter bounds, negative `max_bp_iters`, `TypeError` dtype diagnostics, empty batches, unsatisfiable status, and `return_status=True`. |
 | `tests/cross_check_ldpc.py` | Cross-Check | Python | Validates `qldpc-rs` against Joschka Roffe's C++ `ldpc` package across 6,000 independent circuit shots (5,998–5,999/6,000 agreement). |
 | `verify_claims.py` | Claim Verification | Python | Automated verification suite validating error rate reductions, throughput, determinism, and API defensive bounds. |
 | `scripts/compare_osd_orders.py` | Differential Testing | Python | Differential benchmark comparing qldpc-rs against C++ ldpc OSD-0 and OSD-CS order 7. |
@@ -356,7 +356,6 @@ pub struct DecoderWorkspace {
     pub msg_v_to_c: Vec<f32>,
     pub posterior_llrs: Vec<f32>,
     pub hard_decisions: Vec<u8>,
-    pub calculated_syndrome: Vec<u8>,
     pub sorted_indices: Vec<usize>,
 
     // Pre-allocated OSD workspace
@@ -364,7 +363,6 @@ pub struct DecoderWorkspace {
     pub osd_pivot_vectors: Vec<u64>,
     pub osd_transform: Vec<u64>,
     pub osd_pivot_assigned: Vec<bool>,
-    pub osd_pivot_to_basis_idx: Vec<usize>,
     pub osd_syn_comb: Vec<u64>,
     pub osd_syn_vec: Vec<u64>,
     pub osd_col_vec: Vec<u64>,
@@ -535,7 +533,7 @@ pub fn decode_batch(&self, syndromes: &[u8], shots: usize) -> Vec<u8> {
                     Some(ws) => {
                         ws.posterior_llrs.len() != self.graph.num_vars
                             || ws.msg_c_to_v.len() != self.graph.num_edges
-                            || ws.calculated_syndrome.len() != self.graph.num_checks
+                            || ws.osd_pivot_assigned.len() != self.graph.num_checks
                     }
                 };
                 if needs_realloc {
@@ -782,11 +780,11 @@ The decoding execution path in `qldpc-rs` is structured as an asymmetric three-t
 ```mermaid
 flowchart TD
     In["Input Parity Syndrome s ∈ {0,1}^70"] --> D1{"s == 0?"}
-    D1 -- "Yes (~3%)" --> T1["Tier 1: Zero-Syndrome Fast Path<br/>• Instant Exit (&lt;1 µs)<br/>• Output ŷ = [0,0,0,0]<br/>• 0 BP/OSD iterations"]
-    D1 -- "No (~97%)" --> T2["Tier 2: Normalized Min-Sum BP<br/>• α = 0.625 dampening<br/>• O(d_c) check node updates<br/>• Max iters: 25–30"]
+    D1 -- "Yes (4.65%)" --> T1["Tier 1: Zero-Syndrome Fast Path<br/>• Instant Exit (<0.1 µs)<br/>• Output ŷ = [0,0,0,0]<br/>• 0 BP/OSD iterations"]
+    D1 -- "No (95.35%)" --> T2["Tier 2: Normalized Min-Sum BP<br/>• α = 0.625 dampening<br/>• O(d_c) check node updates<br/>• Max iters: 25–30"]
     T2 --> D2{"H ê ≡ s (mod 2)?"}
-    D2 -- "Yes (~42%)" --> BPExit["BP Early Convergence Exit<br/>• Latency: ~216 µs<br/>• Project ŷ = L · ê (mod 2)<br/>• Skips remaining BP & OSD"]
-    D2 -- "No (~54%)" --> T3["Tier 3: Bit-Parallel GF(2) OSD-0<br/>• In-place MRB column sort<br/>• 64-bit word-packing (W=2)<br/>• 1-cycle TZCNT bit-scan pivoting<br/>• Latency: ~1.7 ms"]
+    D2 -- "Yes (38.75%)" --> BPExit["BP Early Convergence Exit<br/>• Mean latency: ~289 µs<br/>• Project ŷ = L · ê (mod 2)<br/>• Skips remaining BP & OSD"]
+    D2 -- "No (56.60%)" --> T3["Tier 3: Bit-Parallel GF(2) OSD-0<br/>• In-place MRB column sort<br/>• 64-bit word-packing (W=2)<br/>• 1-cycle TZCNT bit-scan pivoting<br/>• Mean latency: ~2.08 ms"]
     T1 --> Out["Predicted Logical Flips ŷ ∈ {0,1}^4"]
     BPExit --> Out
     T3 --> Out
@@ -794,10 +792,10 @@ flowchart TD
 
 *Figure Reference*: See `figures/system_overview.png` (two-panel tiered workflow and architectural pipeline).
 
-The execution characteristics of this three-tiered cascade are:
-1. **Tier 1 (Fast Path Short-Circuit)**: Accounts for ~3% of shots under SI1000 noise ($p=0.002$). Execution takes $<1\,\mu\text{s}$ with zero iterations and zero heap allocations.
-2. **Tier 2 (Normalized Min-Sum Belief Propagation)**: Check-to-variable updates compute the two smallest magnitudes per check in $O(d_c)$ time. Check messages are scaled by $\alpha = 0.625$ ($5/8$), dampening overconfident cyclic beliefs. Early syndrome verification terminates execution in 2–8 iterations on ~42% of shots (~216 µs latency), completely skipping the OSD-0 fallback.
-3. **Tier 3 (Bit-Parallel GF(2) OSD-0 Fallback)**: For shots that encounter trapping sets or short cycles (~54% of shots), columns are permuted by reliability $|\gamma_v|$ into the Most Reliable Basis (MRB). Parity checks are packed into 64-bit words ($W=2$), pivoting executes via CPU hardware bit-scans (`tzcnt`/`bsf`), and row elimination executes via single-cycle bitwise XOR (`^=`).
+The execution characteristics measured on 2,000 golden `X_circuit.stim` shots (`python scripts/profile_paths.py`, i5-13420H) are:
+1. **Tier 1 (Fast Path Short-Circuit)**: Accounts for 4.65% of shots under SI1000 noise ($p=0.002$). Execution takes $\sim 0.09\,\mu\text{s}$ with zero iterations and zero heap allocations.
+2. **Tier 2 (Normalized Min-Sum Belief Propagation)**: Check-to-variable updates compute the two smallest magnitudes per check in $O(d_c)$ time. Check messages are scaled by $\alpha = 0.625$ ($5/8$), dampening overconfident cyclic beliefs. Early syndrome verification converges on 38.75% of shots (~289 µs mean latency), completely skipping the OSD-0 fallback.
+3. **Tier 3 (Bit-Parallel GF(2) OSD-0 Fallback)**: For shots that encounter trapping sets or short cycles (56.60% of shots, ~2.08 ms mean latency), columns are permuted by reliability $|\gamma_v|$ into the Most Reliable Basis (MRB). Parity checks are packed into 64-bit words ($W=2$), pivoting executes via CPU hardware bit-scans (`tzcnt`/`bsf`), and row elimination executes via single-cycle bitwise XOR (`^=`).
 
 ---
 
@@ -849,13 +847,16 @@ running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 
      Running tests\test_decoder.rs (target\release\deps\test_decoder-...)
-running 5 tests
-test test_zero_syndrome ... ok
-test test_multidecoder_workspace_reuse ... ok
-test test_5bit_repetition_code_single_faults ... ok
+running 8 tests
+test test_try_new_validation_errors ... ok
+test test_empty_batch_and_degree_zero_variable ... ok
 test test_forced_osd0_fallback ... ok
+test test_zero_syndrome ... ok
+test test_unsatisfiable_syndrome_returns_false_status ... ok
+test test_multidecoder_workspace_reuse ... ok
 test test_forced_osd0_multiword ... ok
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test test_5bit_repetition_code_single_faults ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
 ---
@@ -1168,13 +1169,13 @@ pytest tests/ -v
 ```text
 ============================= test session starts =============================
 platform win32 -- Python 3.11.9, pytest-9.2.0
-collected 31 items
+collected 35 items
 
-tests/test_decoding.py ....                                              [ 12%]
-tests/test_golden.py .                                                   [ 16%]
-tests/test_py_api.py ..........................                          [100%]
+tests\test_decoding.py ....                                              [ 11%]
+tests\test_golden.py .                                                   [ 14%]
+tests\test_py_api.py ..............................                      [100%]
 
-============================== 31 passed in 2.98s =============================
+============================== 35 passed in 4.17s =============================
 ```
 
 ---
@@ -1382,13 +1383,11 @@ pub struct DecoderWorkspace {
     pub msg_v_to_c: Vec<f32>,
     pub posterior_llrs: Vec<f32>,
     pub hard_decisions: Vec<u8>,
-    pub calculated_syndrome: Vec<u8>,
     pub sorted_indices: Vec<usize>,
     pub osd_basis_cols: Vec<usize>,
     pub osd_pivot_vectors: Vec<u64>,
     pub osd_transform: Vec<u64>,
     pub osd_pivot_assigned: Vec<bool>,
-    pub osd_pivot_to_basis_idx: Vec<usize>,
     pub osd_syn_comb: Vec<u64>,
     pub osd_syn_vec: Vec<u64>,
     pub osd_col_vec: Vec<u64>,

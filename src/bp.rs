@@ -144,9 +144,9 @@ impl BpDecoder {
                 for &v in &graph.check_neighbors[start..end] {
                     parity ^= ws.hard_decisions[v];
                 }
-                ws.calculated_syndrome[c] = parity;
                 if parity != syndrome[c] {
                     syndrome_match = false;
+                    break;
                 }
             }
 

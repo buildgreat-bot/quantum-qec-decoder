@@ -2,7 +2,7 @@
 
 use crate::decoder::QldpcDecoder;
 use numpy::{PyArray1, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
@@ -16,13 +16,36 @@ impl PyQldpcDecoder {
     #[new]
     #[pyo3(signature = (h_matrix, l_matrix, priors, max_bp_iters=30, bp_alpha=0.625))]
     pub fn new(
-        h_matrix: PyReadonlyArray2<u8>,
-        l_matrix: PyReadonlyArray2<u8>,
-        priors: PyReadonlyArray1<f32>,
-        max_bp_iters: usize,
+        h_matrix: &Bound<'_, PyAny>,
+        l_matrix: &Bound<'_, PyAny>,
+        priors: &Bound<'_, PyAny>,
+        max_bp_iters: isize,
         bp_alpha: f32,
     ) -> PyResult<Self> {
-        // Enforce C-contiguous memory layout
+        let h_matrix: PyReadonlyArray2<u8> = h_matrix.extract().map_err(|_| {
+            PyTypeError::new_err(
+                "h_matrix must be a 2D numpy.ndarray with dtype=uint8 (e.g. np.asarray(h_matrix, dtype=np.uint8))",
+            )
+        })?;
+        let l_matrix: PyReadonlyArray2<u8> = l_matrix.extract().map_err(|_| {
+            PyTypeError::new_err(
+                "l_matrix must be a 2D numpy.ndarray with dtype=uint8 (e.g. np.asarray(l_matrix, dtype=np.uint8))",
+            )
+        })?;
+        let priors: PyReadonlyArray1<f32> = priors.extract().map_err(|_| {
+            PyTypeError::new_err(
+                "priors must be a 1D numpy.ndarray with dtype=float32 (e.g. np.asarray(priors, dtype=np.float32))",
+            )
+        })?;
+
+        if max_bp_iters < 0 {
+            return Err(PyValueError::new_err(format!(
+                "Invalid max_bp_iters: {}. max_bp_iters must be between 1 and 10,000",
+                max_bp_iters
+            )));
+        }
+
+        // Enforce C-contiguous memory layout before taking flat slices
         let arr_h = h_matrix.as_array();
         if !arr_h.is_standard_layout() {
             return Err(PyValueError::new_err(
@@ -45,24 +68,6 @@ impl PyQldpcDecoder {
         let num_obs = shape_l[0];
         let l_vars = shape_l[1];
 
-        if num_checks == 0 {
-            return Err(PyValueError::new_err(
-                "h_matrix must have at least 1 row (checks > 0)",
-            ));
-        }
-
-        if num_vars == 0 {
-            return Err(PyValueError::new_err(
-                "h_matrix must have at least 1 column (variables > 0)",
-            ));
-        }
-
-        if num_obs == 0 {
-            return Err(PyValueError::new_err(
-                "l_matrix must have at least 1 row (observables k > 0)",
-            ));
-        }
-
         if num_vars != l_vars {
             return Err(PyValueError::new_err(format!(
                 "Dimension mismatch: H has {} columns, but L has {} columns",
@@ -70,72 +75,21 @@ impl PyQldpcDecoder {
             )));
         }
 
-        if priors.shape()[0] != num_vars {
-            return Err(PyValueError::new_err(format!(
-                "Dimension mismatch: priors has {} elements, but code has {} variables",
-                priors.shape()[0],
-                num_vars
-            )));
-        }
-
-        // Validate max_bp_iters
-        if !(1..=10_000).contains(&max_bp_iters) {
-            return Err(PyValueError::new_err(format!(
-                "Invalid max_bp_iters: {}. max_bp_iters must be between 1 and 10,000",
-                max_bp_iters
-            )));
-        }
-
-        // Validate bp_alpha
-        if !bp_alpha.is_finite() || bp_alpha <= 0.0 || bp_alpha > 1.0 {
-            return Err(PyValueError::new_err(format!(
-                "Invalid bp_alpha: {}. bp_alpha must be finite and in the interval (0, 1]",
-                bp_alpha
-            )));
-        }
-
         let h_slice = h_matrix.as_slice()?;
         let l_slice = l_matrix.as_slice()?;
         let p_slice = priors.as_slice()?;
 
-        // Validate priors are strictly in (0, 1) and finite
-        for &p in p_slice {
-            if !p.is_finite() || p <= 0.0 || p >= 1.0 {
-                return Err(PyValueError::new_err(format!(
-                    "Invalid prior probability: {}. Priors must be finite and in the open interval (0, 1)",
-                    p
-                )));
-            }
-        }
-
-        // Validate that H and L matrix entries are strictly binary {0, 1}
-        for &val in h_slice {
-            if val > 1 {
-                return Err(PyValueError::new_err(format!(
-                    "Invalid H matrix entry: {}. Parity check matrix entries must be binary (0 or 1)",
-                    val
-                )));
-            }
-        }
-        for &val in l_slice {
-            if val > 1 {
-                return Err(PyValueError::new_err(format!(
-                    "Invalid L matrix entry: {}. Observable matrix entries must be binary (0 or 1)",
-                    val
-                )));
-            }
-        }
-
-        let inner = QldpcDecoder::new(
+        let inner = QldpcDecoder::try_new(
             num_checks,
             num_vars,
             h_slice,
             num_obs,
             l_slice,
             p_slice,
-            max_bp_iters,
+            max_bp_iters as usize,
             bp_alpha,
-        );
+        )
+        .map_err(PyValueError::new_err)?;
 
         Ok(Self { inner })
     }
@@ -150,9 +104,14 @@ impl PyQldpcDecoder {
     pub fn decode_batch<'py>(
         &self,
         py: Python<'py>,
-        syndromes: PyReadonlyArray2<u8>,
+        syndromes: &Bound<'_, PyAny>,
         return_status: bool,
     ) -> PyResult<Py<PyAny>> {
+        let syndromes: PyReadonlyArray2<u8> = syndromes.extract().map_err(|_| {
+            PyTypeError::new_err(
+                "syndromes must be a 2D numpy.ndarray with dtype=uint8 (e.g. np.asarray(syndromes, dtype=np.uint8))",
+            )
+        })?;
         let arr_syn = syndromes.as_array();
         if !arr_syn.is_standard_layout() {
             return Err(PyValueError::new_err(

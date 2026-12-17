@@ -14,6 +14,93 @@ pub struct QldpcDecoder {
 }
 
 impl QldpcDecoder {
+    /// Fallible constructor enforcing dimensions, binary entries, and BP parameter bounds.
+    pub fn try_new(
+        num_checks: usize,
+        num_vars: usize,
+        h_matrix: &[u8],
+        num_obs: usize,
+        l_matrix: &[u8],
+        priors: &[f32],
+        max_bp_iters: usize,
+        bp_alpha: f32,
+    ) -> Result<Self, String> {
+        if num_checks == 0 {
+            return Err("h_matrix must have at least 1 row (checks > 0)".to_string());
+        }
+        if num_vars == 0 {
+            return Err("h_matrix must have at least 1 column (variables > 0)".to_string());
+        }
+        if num_obs == 0 {
+            return Err("l_matrix must have at least 1 row (observables k > 0)".to_string());
+        }
+        if h_matrix.len() != num_checks * num_vars {
+            return Err(format!(
+                "Dimension mismatch: H expected {} elements ({}x{}), got {}",
+                num_checks * num_vars,
+                num_checks,
+                num_vars,
+                h_matrix.len()
+            ));
+        }
+        if l_matrix.len() != num_obs * num_vars {
+            return Err(format!(
+                "Dimension mismatch: L expected {} elements ({}x{}), got {}",
+                num_obs * num_vars,
+                num_obs,
+                num_vars,
+                l_matrix.len()
+            ));
+        }
+        if priors.len() != num_vars {
+            return Err(format!(
+                "Dimension mismatch: priors has {} elements, but code has {} variables",
+                priors.len(),
+                num_vars
+            ));
+        }
+        if !(1..=10_000).contains(&max_bp_iters) {
+            return Err(format!(
+                "Invalid max_bp_iters: {}. max_bp_iters must be between 1 and 10,000",
+                max_bp_iters
+            ));
+        }
+        if !bp_alpha.is_finite() || bp_alpha <= 0.0 || bp_alpha > 1.0 {
+            return Err(format!(
+                "Invalid bp_alpha: {}. bp_alpha must be finite and in the interval (0, 1]",
+                bp_alpha
+            ));
+        }
+        for &p in priors {
+            if !p.is_finite() || p <= 0.0 || p >= 1.0 {
+                return Err(format!(
+                    "Invalid prior probability: {}. Priors must be finite and in the open interval (0, 1)",
+                    p
+                ));
+            }
+        }
+        for &val in h_matrix {
+            if val > 1 {
+                return Err(format!(
+                    "Invalid H matrix entry: {}. Parity check matrix entries must be binary (0 or 1)",
+                    val
+                ));
+            }
+        }
+        for &val in l_matrix {
+            if val > 1 {
+                return Err(format!(
+                    "Invalid L matrix entry: {}. Observable matrix entries must be binary (0 or 1)",
+                    val
+                ));
+            }
+        }
+
+        let graph = TannerGraph::new(num_checks, num_vars, h_matrix, num_obs, l_matrix, priors);
+        let bp = BpDecoder::new(max_bp_iters, bp_alpha);
+        Ok(Self { graph, bp })
+    }
+
     pub fn new(
         num_checks: usize,
         num_vars: usize,
@@ -24,9 +111,17 @@ impl QldpcDecoder {
         max_bp_iters: usize,
         bp_alpha: f32,
     ) -> Self {
-        let graph = TannerGraph::new(num_checks, num_vars, h_matrix, num_obs, l_matrix, priors);
-        let bp = BpDecoder::new(max_bp_iters, bp_alpha);
-        Self { graph, bp }
+        Self::try_new(
+            num_checks,
+            num_vars,
+            h_matrix,
+            num_obs,
+            l_matrix,
+            priors,
+            max_bp_iters,
+            bp_alpha,
+        )
+        .unwrap_or_else(|e| panic!("{e}"))
     }
 
     /// Decodes a single syndrome shot into a pre-allocated output buffer `out`.
@@ -96,7 +191,7 @@ impl QldpcDecoder {
                         Some(ws) => {
                             ws.posterior_llrs.len() != self.graph.num_vars
                                 || ws.msg_c_to_v.len() != self.graph.num_edges
-                                || ws.calculated_syndrome.len() != self.graph.num_checks
+                                || ws.osd_pivot_assigned.len() != self.graph.num_checks
                         }
                     };
                     if needs_realloc {

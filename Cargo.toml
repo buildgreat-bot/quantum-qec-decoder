@@ -3,7 +3,9 @@ name = "qldpc-rs"
 version = "0.1.0"
 edition = "2021"
 authors = ["Sridatta Veladi"]
-description = "Ultra-low-latency, zero-allocation qLDPC Belief Propagation + OSD decoder in Rust"
+description = "Research and simulation BP+OSD-0 qLDPC decoder in Rust"
+license = "MIT"
+repository = "https://github.com/buildgreat-bot/quantum-qec-decoder"
 
 [lib]
 name = "qldpc_rs"

@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "qldpc-rs"
 version = "0.1.0"
-description = "Ultra-low-latency, zero-allocation qLDPC BP-OSD decoder in pure Rust with PyO3 bindings"
+description = "Research and simulation qLDPC BP-OSD-0 decoder in pure Rust with PyO3 bindings"
 readme = "README.md"
 authors = [{ name = "Sridatta Veladi" }]
 license = { text = "MIT" }
@@ -20,6 +20,8 @@ verify = [
     "ldpc",
     "matplotlib",
     "pytest-timeout",
+    "pandas",
+    "pillow",
 ]
 
 [tool.maturin]
@@ -29,3 +31,4 @@ module-name = "qldpc_rs"
 [tool.pytest.ini_options]
 timeout_method = "thread"
 timeout = 60
+pythonpath = ["."]
