@@ -45,15 +45,9 @@ Tested on the experimental **`[[18,4,4]]` bivariate bicycle qLDPC code** under *
 ## 🔬 Architecture
 
 <p align="center">
-  <img src="figures/system_architecture.png" alt="qldpc-rs End-to-End System Architecture" width="100%" />
+  <img src="figures/system_overview.png" alt="qldpc-rs Tiered Decoding Decision Workflow and End-to-End Architectural Pipeline" width="100%" />
   <br>
-  <em>Figure 1: End-to-End Decoding Architecture of <code>qldpc-rs</code> (<a href="figures/system_architecture.svg">Vector SVG</a>). Benchmark numbers in the diagram are representative runs on an i5-13420H; see verify_claims.py and benchmark_threads.py to reproduce.</em>
-</p>
-
-<p align="center">
-  <img src="figures/system_workflow.png" alt="qldpc-rs Tiered Decoding Decision Workflow" width="100%" />
-  <br>
-  <em>Figure 2: Three-Tiered Decoding Decision Workflow of <code>qldpc-rs</code> (<a href="figures/system_workflow.svg">Vector SVG</a>), illustrating the Zero-Syndrome Fast Path (&lt;1 µs), Normalized Min-Sum BP (~216 µs early exit), and Bit-Parallel GF(2) OSD-0 fallback (~1.7 ms).</em>
+  <em>Figure 1: Tiered Decoding Decision Workflow (Left) &amp; End-to-End Architectural Pipeline (Right) of <code>qldpc-rs</code>. Benchmark numbers in the diagram are representative runs on an i5-13420H; see <code>verify_claims.py</code> and <code>benchmark_threads.py</code> to reproduce.</em>
 </p>
 
 ```
@@ -447,11 +441,8 @@ quantum-qec-decoder/
 │   ├── DOCUMENTATION_SET_2_TECHNICAL_RATIONALE.md
 │   ├── DOCUMENTATION_SET_3_THESIS.pdf
 │   └── build_thesis_pdf.py
-├── figures/                          # Generated benchmark plots & architecture diagrams
-│   ├── system_architecture.png
-│   ├── system_architecture.svg
-│   ├── system_workflow.png
-│   ├── system_workflow.svg
+├── figures/                          # Generated benchmark plots & architecture overview
+│   ├── system_overview.png
 │   ├── ler_benchmark.png
 │   ├── ler_vs_noise.png
 │   ├── latency_scaling.png

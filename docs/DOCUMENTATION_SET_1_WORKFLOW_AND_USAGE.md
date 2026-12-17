@@ -140,11 +140,8 @@ qldpc-rs/
 ├── circuits/                             # Bundled [[18,4,4]] experimental circuits
 │   ├── X_circuit.stim                    # X-basis memory circuit (SI1000, 5 rounds)
 │   └── Z_circuit.stim                    # Z-basis memory circuit (SI1000, 5 rounds)
-├── figures/                              # 300-DPI publication diagrams & benchmark plots
-│   ├── system_architecture.png           # 7-stage end-to-end system architecture (PNG)
-│   ├── system_architecture.svg           # Scalable vector graphics architecture (SVG)
-│   ├── system_workflow.png               # Three-tiered decoding decision cascade (PNG)
-│   ├── system_workflow.svg               # Scalable vector graphics workflow (SVG)
+├── figures/                              # Publication diagrams & benchmark plots
+│   ├── system_overview.png               # Tiered decision workflow & 7-stage architecture overview
 │   ├── ler_benchmark.png                 # Bit LER and Block BLER bar comparisons
 │   ├── ler_vs_noise.png                  # Sub-threshold error suppression vs physical p
 │   ├── latency_scaling.png               # Throughput and latency vs batch size
@@ -215,10 +212,7 @@ High-resolution benchmark figures are generated in `qldpc-rs/figures/`:
 | `qldpc-rs/verify_claims.py` | Verification | Python | Automated benchmark and correctness verification suite evaluating accuracy (Claim 1), latency (Claim 2A), multi-core throughput (Claim 2B), determinism (Claim 3), and API safety (Claim 4). |
 | `qldpc-rs/benchmark_threads.py` | Profiling | Python | Sweeps `RAYON_NUM_THREADS` (1 to 12), measures wall-clock time and throughput, evaluates parallel speedup and efficiency, and plots `thread_scaling.png`. |
 | `qldpc-rs/benchmark_plots.py` | Visualization | Python | Dynamically samples quantum circuits and regenerates publication-quality 300-DPI benchmark figures (`ler_benchmark.png`, `ler_vs_noise.png`, `latency_scaling.png`). |
-| `qldpc-rs/figures/system_architecture.png` | Architecture Asset | PNG | 300-DPI high-resolution end-to-end 7-stage systems architecture diagram (Stim DEM -> CSR/CSC -> Min-Sum BP -> OSD-0 -> Rayon -> Output). |
-| `qldpc-rs/figures/system_architecture.svg` | Vector Graphic | SVG | Scalable vector graphic of the full systems architecture. |
-| `qldpc-rs/figures/system_workflow.png` | Workflow Asset | PNG | 300-DPI publication graphic of the three-tiered decoding decision cascade (Zero-Syndrome Fast Path -> Min-Sum BP -> Bit-Parallel OSD-0). |
-| `qldpc-rs/figures/system_workflow.svg` | Vector Graphic | SVG | Scalable vector graphic of the three-tiered decoding decision cascade. |
+| `figures/system_overview.png` | Architecture & Workflow | PNG | Two-panel publication overview combining the tiered decoding decision workflow and 7-stage end-to-end pipeline. |
 | `qldpc-rs/scripts/generate_architecture_diagram.py` | Asset Generator | Python | Standalone script producing publication-grade architecture PNG (6000x3660) and SVG. |
 | `qldpc-rs/scripts/generate_workflow_diagram.py` | Asset Generator | Python | Standalone script producing publication-grade tiered workflow PNG (4800x3300) and SVG. |
 | `qldpc-rs/scripts/verify_diagram_artifacts.py` | Quality Assurance | Python | Automated assertion suite verifying dimensions, 300-DPI density, dark header orientation, and Unicode encoding across all diagrams. |
@@ -798,7 +792,7 @@ flowchart TD
     T3 --> Out
 ```
 
-*Figure Reference*: See `figures/system_workflow.png` (300-DPI publication raster) and `figures/system_workflow.svg` (vector XML).
+*Figure Reference*: See `figures/system_overview.png` (two-panel tiered workflow and architectural pipeline).
 
 The execution characteristics of this three-tiered cascade are:
 1. **Tier 1 (Fast Path Short-Circuit)**: Accounts for ~3% of shots under SI1000 noise ($p=0.002$). Execution takes $<1\,\mu\text{s}$ with zero iterations and zero heap allocations.

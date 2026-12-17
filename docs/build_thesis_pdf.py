@@ -919,10 +919,10 @@ def build_page_14(s):
     p.append(Paragraph("In fault-tolerant architectures, decoders must frequently switch between <i>X</i>-basis and <i>Z</i>-basis decoding, which have slightly different matrix dimensions ($N_X = 2,470$ vs. $N_Z = 2,465$). Naive pre-allocated workspaces panic or crash on dimension changes. <b>qldpc-rs</b> implements an adaptive capacity guard: <b>workspace.ensure_capacity(num_checks, num_vars, num_edges)</b>. The workspace reallocates if and only if a larger dimension is encountered; once sized to the maximum dimension ($N = 2,470$), subsequent switches execute with zero allocation.", s["Body"]))
     p.append(Spacer(1, 3))
 
-    # Figure 5: Complete System Architecture Diagram
-    img_path = find_image("system_architecture.png")
-    p.append(Image(img_path, width=470, height=225))
-    p.append(Paragraph("<b>Figure 5: Complete qldpc-rs System Architecture &amp; Execution Pipeline.</b> Illustrates the 7-stage architecture: Stim DEM ingestion, PyO3 zero-copy bridge, Rayon multi-core thread pool, fast zero-syndrome bypass, dual CSR/CSC Tanner graph, Normalized Min-Sum BP (&alpha;=0.625), and bit-parallel GF(2) OSD-0 post-processing.", s["Caption"]))
+    # Figure 5: Complete System Architecture & Workflow Overview
+    img_path = find_image("system_overview.png")
+    p.append(Image(img_path, width=400, height=225))
+    p.append(Paragraph("<b>Figure 5: Complete qldpc-rs Tiered Workflow &amp; System Architecture.</b> Illustrates the 3-tiered decoding cascade (Left) and 7-stage end-to-end pipeline (Right): Stim DEM ingestion, PyO3 zero-copy bridge, Rayon multi-core thread pool, fast zero-syndrome bypass, dual CSR/CSC Tanner graph, Normalized Min-Sum BP (&alpha;=0.625), and bit-parallel GF(2) OSD-0 post-processing.", s["Caption"]))
     return p
 
 
