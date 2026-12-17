@@ -17,28 +17,48 @@ Designed for quantum simulation and software benchmarking where single-core late
 
 Tested on the experimental **`[[18,4,4]]` bivariate bicycle qLDPC code** under **SI1000 circuit-level noise** ($p = 0.002$, 5 syndrome extraction rounds) from [*Wang et al., Nature Physics (2026)*](https://doi.org/10.1038/s41567-025-03157-4). All accuracy numbers are simulated (Stim circuits), vs. a no-decoding (all-zeros) baseline:
 
-| Metric | Simulated Baseline (No-Decoding All-Zeros) | `qldpc-rs` (Simulated, Stim Circuits) | Relative Reduction vs. All-Zeros | Notes |
+| Metric | Simulated Baseline (No-Decoding All-Zeros) | `qldpc-rs` (`[[18,4,4]]`, `max_bp_iters=25`) | Relative Reduction / Notes | Source |
 | :--- | :--- | :--- | :--- | :--- |
-| **Bit Error Rate (Per-Observable LER)** | ~0.286–0.290 (~28.8%) | **~0.057–0.059 (~5.8%)** | **~79.8% Error Reduction** | Simulated (Stim circuits), vs. a no-decoding (all-zeros) baseline |
-| **Block Error Rate (BLER / Frame Error)** | ~0.572–0.580 (~57.6%) | **~0.105–0.109 (~10.8%)** | **~81.4% Error Reduction** | Shot fails if *any* of the 4 logical observables is wrong |
-| **Single-Core Latency (1 CPU Core)** | — | **~700–1,750 µs / shot** | ~0.7–1.7 ms / shot sequential (depending on machine and load) | Author-measured sequential per-shot execution time |
-| **Multi-Core Throughput (Rayon)** | N/A | **~6,800–7,750 shots / sec** | Multi-threaded Rayon work-stealing | **~130–150 µs / shot amortized throughput** (~5.0–5.6× speedup on 12 threads, author-measured on i5-13420H) |
+| **Bit Error Rate (Per-Obs LER, $p=0.002$)** | `28.20%` (X `28.53%`, Z `27.88%`) | **`5.27%`** (`LER_round`: `1.08%` X, `1.07%` Z) | **-81.3% relative bit error** (2,000 X + 2,000 Z shots) | [`noise_sweep.json`](benchmarks/results/full/noise_sweep.json) |
+| **Block Error Rate (BLER, 5 rounds)** | `57.05%` (X `55.60%`, Z `58.50%`) | **`9.98%`** (X `10.65%`, Z `9.30%`) | **-82.5% relative block error** | [`noise_sweep.json`](benchmarks/results/full/noise_sweep.json) |
+| **Low-Noise Point ($p=0.0004$)** | `8.16%` LER / `16.11%` BLER (X) | **`0.22%` / `0.20%` LER** (`LER_round`: `0.044%` X, `0.040%` Z) | `BLER = 0.39%` (X, 26k shots) / `0.35%` (Z, 30k shots) | [`noise_sweep.json`](benchmarks/results/full/noise_sweep.json) |
+| **Streaming Core Latency (1 Thread, $p=0.002$)** | — | `mean = 1.28 ms` (X) / `1.26 ms` (Z), **`p50 = 1.97 ms`**, **`p99 = 2.89 ms`** | Tier 1 bypass `0.10 µs` (4.2%); Tier 2 BP `p50=192 µs` (40.2%); Tier 3 OSD-0 `p50=2.10 ms` (55.6%) | [`latency_telemetry.json`](benchmarks/results/full/latency_telemetry.json) |
+| **Multi-Core Batch Throughput (Rayon, `batch=10,000`)** | N/A | `767 shots/s` (1T) → **`2,956 shots/s`** (8T, `14,779 rounds/s`) | **`338 µs/shot` amortized** (`3.65×` @ 4T / `91%` eff., `3.85×` @ 8T on i5-13420H; RSS `37.8–40.0 MB`) | [`thread_scaling.json`](benchmarks/results/full/thread_scaling.json) |
+| **C++ `ldpc` BP+OSD-0 Agreement** | — | **`5,999 / 6,000` (`99.98%`)** | `2,999/3,000` (X), `3,000/3,000` (Z); 1 tie-break diff (`f32` vs `f64`) | [`differential_audit.json`](benchmarks/results/full/differential_audit.json) |
+| **Zero Steady-State Heap Allocations** | — | **`0` allocs / `0` bytes** in `decode_shot` | Enforced via custom `#[global_allocator]` Rust test | [`tests/test_zero_alloc.rs`](tests/test_zero_alloc.rs) |
 
 <p align="center">
-  <img src="figures/ler_benchmark.png" width="48%" />
   <img src="figures/ler_vs_noise.png" width="48%" />
+  <img src="figures/latency_cdf.png" width="48%" />
 </p>
 <p align="center">
-  <img src="figures/latency_scaling.png" width="48%" />
+  <img src="figures/tier_breakdown_vs_p.png" width="48%" />
   <img src="figures/thread_scaling.png" width="48%" />
 </p>
 
+<details>
+<summary><b>More publication plots: nominal bar chart, Pareto max_iters oscillation, trapping sets, differential audit & M > 128 code scaling</b></summary>
+
+<p align="center">
+  <img src="figures/ler_benchmark.png" width="48%" />
+  <img src="figures/pareto_max_iters.png" width="48%" />
+</p>
+<p align="center">
+  <img src="figures/error_floor_trapping_sets.png" width="48%" />
+  <img src="figures/differential_audit.png" width="48%" />
+</p>
+<p align="center">
+  <img src="figures/code_size_scaling.png" width="60%" />
+</p>
+
+</details>
+
 > [!NOTE]
-> **Accuracy & Numerical Variation**: All error rate numbers are simulated (Stim circuits), vs. a no-decoding (all-zeros) baseline. Minor sampling variations (~0.005–0.010 on baseline/decoded rates) occur across operating systems, architectures, and NumPy/Stim versions due to differences in underlying C++ PRNG streams.
+> **Reproducible Full-Suite Telemetry**: Every plot and metric above is deterministically regenerated from raw saved outputs in [`benchmarks/results/full/`](benchmarks/results/full/) via `python benchmark_plots.py --from-results benchmarks/results/full` (both 300-DPI PNG and vector PDF saved under `figures/`). Run `python benchmarks/run_benchmarks.py --mode quick` (~2 min) or `--mode full` (~8–9 min) to reproduce on your hardware.
 >
-> **Measured Throughput & Scaling Context**: On a single CPU core, decoding takes ~0.7–1.7 ms/shot depending on machine and load. Across the 2,000 fixed `X_circuit.stim` shots (`python scripts/profile_paths.py`, i5-13420H), 4.65% are trivial zero syndromes (~0.1 µs/shot), 38.75% converge in early Belief Propagation (~289 µs/shot), and 56.60% invoke OSD-0 fallback (~2.08 ms/shot; 1.29 ms/shot overall). When batch decoding across multiple CPU cores, `qldpc-rs` scales from ~790–1,384 shots/s (1 thread) to ~3,007–7,750 shots/s depending on power/load (author-measured peak on a 12-thread i5-13420H laptop CPU, not independently reproduced; ~130–333 µs amortized latency per shot, `2.8x`–`5.7x` parallel batch speedup; see `figures/thread_scaling.png`). Parallel scaling is near-linear at 2 threads (1.93×) and ~3× at 4 threads (2.96×).
+> **Odd vs. Even BP Iteration Sensitivity**: Flooding Normalized Min-Sum BP exhibits period-2 oscillation on non-converged trapping sets at `p = 0.002` ([`figures/pareto_max_iters.png`](figures/pareto_max_iters.png)): odd caps (`5, 15, 25`) achieve **`6.04%–6.50%` LER**, whereas even caps (`10, 20, 30, 50`) spike to **`10.71%–11.33%` LER**. Benchmarks therefore evaluate `max_bp_iters=25`, while `QldpcDecoder` preserves default `max_bp_iters=30` for API backwards compatibility.
 >
-> **Platform & Determinism**: Deterministic on the same platform; verified identical across 1, 2, 5 and 12 threads, and verified bit-identical on fixed syndromes (`tests/test_golden.py`) across Ubuntu, Windows, and macOS in CI (live Stim sampling varies slightly across OS/NumPy/Stim versions). Benchmarked on an Intel Core i5-13420H (8 physical cores: 4 Performance cores with Hyper-Threading + 4 Efficient cores, 12 logical processors).
+> **Multi-Word Code Scaling (`M > 128`) & Hardware Context**: Bit-packed GF(2) elimination in [`src/osd.rs`](src/osd.rs) scales across arbitrary word widths `W = ceil(M/64)` up to `[[144,12,12]]` gross code (`M=330, N=984, W=6`: `p50=47.8 µs`, `p99=752.1 µs`, `33.5 MB` peak RSS under phenomenological noise). Multi-core thread scaling saturates near `4×` on this hybrid laptop CPU (Intel Core i5-13420H: 4 P-cores + 4 E-cores / 12 logical threads, power/memory-bandwidth limited under sustained load). Determinism is verified bit-identical across 1, 2, 5, and 12 threads and via SHA-256 golden tests across Ubuntu, Windows, and macOS CI.
 
 ---
 
@@ -391,22 +411,27 @@ python verify_claims.py
 # 4. Run the multi-core Rayon thread-scaling benchmark (sweeps 1 to N threads)
 python benchmark_threads.py
 
-# 5. Generate benchmark figures (saved to figures/, or use --no-save for dry-run)
+# 5. Run the reproducible benchmark suite (quick ~2 min, full ~8-9 min)
+python benchmarks/run_benchmarks.py --mode quick
+python benchmarks/run_benchmarks.py --mode full
+
+# 6. Regenerate all 300-DPI PNG + vector PDF figures from saved results (or --no-save for CI dry-run)
+python benchmark_plots.py --from-results benchmarks/results/full
 python benchmark_plots.py --no-save
 
-# 6. Optional C++ ldpc package cross-check (requires ldpc, evaluates 6,000 shots)
+# 7. Optional C++ ldpc package cross-check (requires ldpc, evaluates 6,000 shots)
 python tests/cross_check_ldpc.py
 
-# 7. Optional OSD order comparison (evaluates OSD-0 vs OSD-CS order 7)
+# 8. Optional OSD order comparison (evaluates OSD-0 vs OSD-CS order 7)
 python scripts/compare_osd_orders.py
 
-# 8. Convert multi-round error rates to approximate per-round error rates
-python scripts/per_round_rate.py --p-total 0.0579 --rounds 5
+# 9. Convert multi-round error rates to approximate per-round error rates
+python scripts/per_round_rate.py --p-total 0.0527 --rounds 5
 
-# 9. Platform-independent golden SHA-256 regression test
+# 10. Platform-independent golden SHA-256 regression test
 pytest tests/test_golden.py
 
-# 10. Profile single-thread decoding path distribution & per-path latency
+# 11. Profile single-thread decoding path distribution & per-path latency
 python scripts/profile_paths.py
 ```
 
@@ -433,8 +458,12 @@ quantum-qec-decoder/
 ├── LICENSE                           # MIT License
 ├── README.md                         # Architecture, benchmarks & user manual
 ├── verify_claims.py                  # Self-contained claims verification suite
-├── benchmark_plots.py                # Publication benchmark plot generator
+├── benchmark_plots.py                # Publication figure generator (--from-results, PNG + PDF)
 ├── benchmark_threads.py              # Multi-core scaling sweep benchmark
+├── benchmarks/                       # Reproducible benchmark suite & saved JSON/CSV results
+│   ├── common.py                     # Manifest, Wilson CIs, adaptive sampler, RSS utilities
+│   ├── run_benchmarks.py             # 8-part runner (--mode quick / --mode full)
+│   └── results/                      # Saved raw outputs & metadata manifests (quick/ & full/)
 ├── circuits/                         # Bundled [[18,4,4]] Stim circuits (Wang et al. 2026)
 │   ├── LICENSE                       # Upstream University of Copenhagen MIT notice
 │   ├── X_circuit.stim                # X-basis memory circuit (SI1000 noise, p=0.002)
@@ -444,12 +473,17 @@ quantum-qec-decoder/
 │   ├── DOCUMENTATION_SET_2_TECHNICAL_RATIONALE.md
 │   ├── DOCUMENTATION_SET_3_THESIS.pdf
 │   └── build_thesis_pdf.py
-├── figures/                          # Generated benchmark plots & architecture overview
+├── figures/                          # Generated 300-DPI PNG + vector PDF figures
 │   ├── system_overview.png
-│   ├── ler_benchmark.png
-│   ├── ler_vs_noise.png
-│   ├── latency_scaling.png
-│   └── thread_scaling.png
+│   ├── ler_vs_noise.{png,pdf}
+│   ├── ler_benchmark.{png,pdf}
+│   ├── latency_cdf.{png,pdf}
+│   ├── tier_breakdown_vs_p.{png,pdf}
+│   ├── pareto_max_iters.{png,pdf}
+│   ├── thread_scaling.{png,pdf}
+│   ├── error_floor_trapping_sets.{png,pdf}
+│   ├── differential_audit.{png,pdf}
+│   └── code_size_scaling.{png,pdf}
 ├── scripts/                          # Helper, comparison, audit, and diagram scripts
 │   ├── check_no_todo.py
 │   ├── compare_osd_orders.py
@@ -473,6 +507,7 @@ quantum-qec-decoder/
     │   ├── x_syndromes.npy           # Fixed 2,000-shot syndrome array (2000 x 70, uint8)
     │   └── x_expected.sha256         # Expected golden SHA-256 digest
     ├── test_decoder.rs               # Native Rust tests
+    ├── test_zero_alloc.rs            # Custom #[global_allocator] 0-alloc steady-state proof
     ├── test_decoding.py              # Python decoding correctness & timeout tests
     ├── test_golden.py                # Golden output SHA-256 regression test
     ├── test_py_api.py                # Python API unit tests (rejection, bounds, types)

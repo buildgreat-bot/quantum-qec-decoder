@@ -1,0 +1,113 @@
+{
+  "shots_per_basis": 5000,
+  "bases": {
+    "X": {
+      "overall_streaming": {
+        "count": 5000,
+        "mean_us": 1283.29012,
+        "p50_us": 1968.05,
+        "p95_us": 2319.635,
+        "p99_us": 2887.026000000003,
+        "p99_9_us": 4316.720600000045,
+        "max_us": 5229.0
+      },
+      "tiers": {
+        "zero_syndrome_bypass": {
+          "fraction": 0.0422,
+          "count": 211,
+          "mean_us": 0.1061611374407583,
+          "p50_us": 0.1,
+          "p95_us": 0.2,
+          "p99_us": 0.39000000000000057,
+          "p99_9_us": 0.47900000000000204,
+          "max_us": 0.5,
+          "mean_bp_iters": 0.0
+        },
+        "bp_early_exit": {
+          "fraction": 0.4018,
+          "count": 2009,
+          "mean_us": 285.7941762070682,
+          "p50_us": 192.0,
+          "p95_us": 769.4199999999996,
+          "p99_us": 1206.5320000000004,
+          "p99_9_us": 2016.0440000000156,
+          "max_us": 2578.2,
+          "mean_bp_iters": 3.1752115480338476
+        },
+        "osd0_fallback": {
+          "fraction": 0.556,
+          "count": 2780,
+          "mean_us": 2101.535143884892,
+          "p50_us": 2101.6,
+          "p95_us": 2444.6099999999983,
+          "p99_us": 3278.509000000001,
+          "p99_9_us": 4566.434100000033,
+          "max_us": 5229.0,
+          "mean_bp_iters": 25.0
+        }
+      },
+      "python_single_shot_call_us": 1334.1365000087535,
+      "python_single_shot_samples": 200,
+      "multicore_batch_wall_s": 1.677879099996062,
+      "multicore_shots_per_s": 2979.952488836493,
+      "multicore_amortized_us": 335.5758199992124,
+      "status_true_fraction": 1.0,
+      "ler": 0.05845,
+      "bler": 0.109
+    },
+    "Z": {
+      "overall_streaming": {
+        "count": 5000,
+        "mean_us": 1258.01458,
+        "p50_us": 1956.05,
+        "p95_us": 2277.8100000000004,
+        "p99_us": 2561.2280000000005,
+        "p99_9_us": 3357.6956000000196,
+        "max_us": 3805.9
+      },
+      "tiers": {
+        "zero_syndrome_bypass": {
+          "fraction": 0.047,
+          "count": 235,
+          "mean_us": 0.10340425531914896,
+          "p50_us": 0.1,
+          "p95_us": 0.2,
+          "p99_us": 0.3,
+          "p99_9_us": 0.376600000000002,
+          "max_us": 0.4,
+          "mean_bp_iters": 0.0
+        },
+        "bp_early_exit": {
+          "fraction": 0.407,
+          "count": 2035,
+          "mean_us": 283.62447174447175,
+          "p50_us": 188.2,
+          "p95_us": 765.76,
+          "p99_us": 1307.4420000000023,
+          "p99_9_us": 1995.6404000000023,
+          "max_us": 2547.8,
+          "mean_bp_iters": 3.139066339066339
+        },
+        "osd0_fallback": {
+          "fraction": 0.546,
+          "count": 2730,
+          "mean_us": 2092.6273992673996,
+          "p50_us": 2081.15,
+          "p95_us": 2365.984999999999,
+          "p99_us": 2710.9410000000003,
+          "p99_9_us": 3629.760100000004,
+          "max_us": 3805.9,
+          "mean_bp_iters": 25.0
+        }
+      },
+      "python_single_shot_call_us": 1377.4114999978337,
+      "python_single_shot_samples": 200,
+      "multicore_batch_wall_s": 1.618236499998602,
+      "multicore_shots_per_s": 3089.7832300805967,
+      "multicore_amortized_us": 323.6472999997204,
+      "status_true_fraction": 1.0,
+      "ler": 0.0598,
+      "bler": 0.1112
+    }
+  }
+}

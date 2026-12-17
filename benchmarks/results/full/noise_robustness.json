@@ -1,0 +1,88 @@
+{
+  "rows": [
+    {
+      "basis": "X",
+      "prior_multiplier": 0.5,
+      "shots": 5000,
+      "ler": 0.06375,
+      "ler_ci_lo": 0.06044720365505343,
+      "ler_ci_hi": 0.06722034780389785,
+      "bler": 0.1176,
+      "bler_ci_lo": 0.10896323899606584,
+      "bler_ci_hi": 0.12682389945151387,
+      "bp_convergence_rate": 0.3906,
+      "mean_bp_iters": 15.34,
+      "mean_latency_us": 1312.2102399999999
+    },
+    {
+      "basis": "X",
+      "prior_multiplier": 1.0,
+      "shots": 5000,
+      "ler": 0.0619,
+      "ler_ci_lo": 0.05864372643618024,
+      "ler_ci_hi": 0.06532453555617863,
+      "bler": 0.1144,
+      "bler_ci_lo": 0.10587188046648686,
+      "bler_ci_hi": 0.12352017127354122,
+      "bp_convergence_rate": 0.398,
+      "mean_bp_iters": 15.1342,
+      "mean_latency_us": 1273.99252
+    },
+    {
+      "basis": "X",
+      "prior_multiplier": 2.0,
+      "shots": 5000,
+      "ler": 0.06065,
+      "ler_ci_lo": 0.05742563782055006,
+      "ler_ci_hi": 0.06404310426194908,
+      "bler": 0.1112,
+      "bler_ci_lo": 0.1027827165852735,
+      "bler_ci_hi": 0.1202142484472029,
+      "bp_convergence_rate": 0.4118,
+      "mean_bp_iters": 14.7998,
+      "mean_latency_us": 1295.22082
+    },
+    {
+      "basis": "Z",
+      "prior_multiplier": 0.5,
+      "shots": 5000,
+      "ler": 0.06205,
+      "ler_ci_lo": 0.058789923254697125,
+      "ler_ci_hi": 0.06547828112684492,
+      "bler": 0.1128,
+      "bler_ci_lo": 0.10432701914831809,
+      "bler_ci_hi": 0.12186748923793415,
+      "bp_convergence_rate": 0.4092,
+      "mean_bp_iters": 15.0826,
+      "mean_latency_us": 1273.45262
+    },
+    {
+      "basis": "Z",
+      "prior_multiplier": 1.0,
+      "shots": 5000,
+      "ler": 0.0602,
+      "ler_ci_lo": 0.056987222662854296,
+      "ler_ci_hi": 0.06358169225209531,
+      "bler": 0.1084,
+      "bler_ci_lo": 0.10008156352845778,
+      "bler_ci_hi": 0.11731970063491097,
+      "bp_convergence_rate": 0.4166,
+      "mean_bp_iters": 14.8542,
+      "mean_latency_us": 1265.3074
+    },
+    {
+      "basis": "Z",
+      "prior_multiplier": 2.0,
+      "shots": 5000,
+      "ler": 0.0601,
+      "ler_ci_lo": 0.056889804124523144,
+      "ler_ci_hi": 0.06347914919763771,
+      "bler": 0.108,
+      "bler_ci_lo": 0.09969583027538102,
+      "bler_ci_hi": 0.11690604804954376,
+      "bp_convergence_rate": 0.4324,
+      "mean_bp_iters": 14.5284,
+      "mean_latency_us": 1232.55832
+    }
+  ]
+}

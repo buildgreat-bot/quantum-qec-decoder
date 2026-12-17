@@ -43,6 +43,16 @@ impl BpDecoder {
         syndrome: &[u8],
         ws: &mut DecoderWorkspace,
     ) -> BpStatus {
+        self.decode_with_iters(graph, syndrome, ws).0
+    }
+
+    /// Runs Belief Propagation and returns `(status, iterations_executed)`.
+    pub fn decode_with_iters(
+        &self,
+        graph: &TannerGraph,
+        syndrome: &[u8],
+        ws: &mut DecoderWorkspace,
+    ) -> (BpStatus, usize) {
         ws.reset();
 
         // Initialize variable-to-check messages with prior LLRs
@@ -55,7 +65,7 @@ impl BpDecoder {
             }
         }
 
-        for _iter in 0..self.max_iterations {
+        for iter_idx in 0..self.max_iterations {
             // -------------------------------------------------------------
             // Step 1: Check-to-Variable Message Update (Normalized Min-Sum)
             // -------------------------------------------------------------
@@ -151,10 +161,10 @@ impl BpDecoder {
             }
 
             if syndrome_match {
-                return BpStatus::Converged;
+                return (BpStatus::Converged, iter_idx + 1);
             }
         }
 
-        BpStatus::MaxIterationsReached
+        (BpStatus::MaxIterationsReached, self.max_iterations)
     }
 }

@@ -1,0 +1,39 @@
+{
+  "available": true,
+  "optional_packages": {
+    "ldpc": "2.4.1",
+    "psutil": "7.2.2",
+    "bposd": null,
+    "bp_lsd": null,
+    "relay_bp": null
+  },
+  "bases": [
+    {
+      "basis": "X",
+      "shots_osd0": 1500,
+      "matches_osd0": 1500,
+      "mismatches_osd0": 0,
+      "agreement_osd0_pct": 100.0,
+      "mismatch_categories": {},
+      "shots_osd_cs10": 500,
+      "agreement_osd_cs10_pct": 91.6,
+      "qldpc_bler_on_cs_subset": 0.11,
+      "ldpc_osd_cs10_bler": 0.094
+    },
+    {
+      "basis": "Z",
+      "shots_osd0": 1500,
+      "matches_osd0": 1500,
+      "mismatches_osd0": 0,
+      "agreement_osd0_pct": 100.0,
+      "mismatch_categories": {},
+      "shots_osd_cs10": 500,
+      "agreement_osd_cs10_pct": 91.2,
+      "qldpc_bler_on_cs_subset": 0.12,
+      "ldpc_osd_cs10_bler": 0.076
+    }
+  ],
+  "total_shots_osd0": 3000,
+  "total_matches_osd0": 3000,
+  "total_mismatches_osd0": 0
+}

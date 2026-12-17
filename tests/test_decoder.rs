@@ -222,3 +222,45 @@ fn test_empty_batch_and_degree_zero_variable() {
     assert_eq!(res, vec![0]);
     assert_eq!(stat, vec![true]);
 }
+
+#[test]
+fn test_instrumented_matches_standard_decode() {
+    use qldpc_rs::decoder::{TIER_BP_EARLY_EXIT, TIER_OSD0_FALLBACK, TIER_ZERO_SYNDROME};
+
+    // 5-bit repetition code: 4 checks, 5 vars, 1 observable
+    let h = vec![1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1];
+    let l = vec![1, 0, 0, 0, 0];
+    let priors = vec![0.05f32; 5];
+
+    // Enough BP iterations so single-fault syndromes converge in Tier 1 (BP)
+    let dec_bp = QldpcDecoder::new(4, 5, &h, 1, &l, &priors, 20, 0.625);
+    let batch = vec![
+        0, 0, 0, 0, // zero syndrome -> Tier 0
+        1, 0, 0, 0, // single fault -> Tier 1 (BP converged)
+        0, 1, 1, 0, // single fault -> Tier 1 (BP converged)
+    ];
+    let (std_res, std_stat) = dec_bp.decode_batch_with_status(&batch, 3);
+    let (prof_res, prof_tel, prof_ns) = dec_bp.decode_batch_streaming_profiled(&batch, 3, 1);
+    assert_eq!(std_res, prof_res);
+    assert_eq!(prof_ns.len(), 3);
+    assert_eq!(
+        prof_tel.iter().map(|t| t.status).collect::<Vec<_>>(),
+        std_stat
+    );
+    assert_eq!(prof_tel[0].tier, TIER_ZERO_SYNDROME);
+    assert_eq!(prof_tel[0].bp_iters, 0);
+    assert_eq!(prof_tel[1].tier, TIER_BP_EARLY_EXIT);
+    assert!(prof_tel[1].bp_converged && prof_tel[1].bp_iters >= 1);
+    assert_eq!(prof_tel[2].tier, TIER_BP_EARLY_EXIT);
+
+    // max_bp_iters=1 forces OSD-0 fallback on non-zero syndrome -> Tier 2
+    let dec_osd = QldpcDecoder::new(4, 5, &h, 1, &l, &priors, 1, 0.625);
+    let syn = vec![1, 0, 0, 0];
+    let (std_osd_res, std_osd_stat) = dec_osd.decode_batch_with_status(&syn, 1);
+    let (prof_osd_res, prof_osd_tel, _) = dec_osd.decode_batch_streaming_profiled(&syn, 1, 0);
+    assert_eq!(std_osd_res, prof_osd_res);
+    assert_eq!(prof_osd_tel[0].status, std_osd_stat[0]);
+    assert_eq!(prof_osd_tel[0].tier, TIER_OSD0_FALLBACK);
+    assert_eq!(prof_osd_tel[0].bp_iters, 1);
+    assert!(!prof_osd_tel[0].bp_converged);
+}

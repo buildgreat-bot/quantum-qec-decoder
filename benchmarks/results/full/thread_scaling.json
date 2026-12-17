@@ -1,0 +1,77 @@
+{
+  "batch_size": 10000,
+  "rows": [
+    {
+      "threads": 1,
+      "batch_size": 10000,
+      "wall_s": 13.036764700009371,
+      "shots_per_s": 767.0614780669326,
+      "rounds_per_s": 3835.307390334663,
+      "amortized_us": 1303.6764700009371,
+      "speedup": 1.0,
+      "ideal_linear_speedup": 1.0,
+      "parallel_efficiency": 1.0,
+      "peak_rss_mb": 37.79296875
+    },
+    {
+      "threads": 2,
+      "batch_size": 10000,
+      "wall_s": 6.774480899999617,
+      "shots_per_s": 1476.127860955452,
+      "rounds_per_s": 7380.63930477726,
+      "amortized_us": 677.4480899999617,
+      "speedup": 1.924393159040438,
+      "ideal_linear_speedup": 2.0,
+      "parallel_efficiency": 0.962196579520219,
+      "peak_rss_mb": 37.921875
+    },
+    {
+      "threads": 4,
+      "batch_size": 10000,
+      "wall_s": 3.5731940000114264,
+      "shots_per_s": 2798.6165878393454,
+      "rounds_per_s": 13993.082939196727,
+      "amortized_us": 357.31940000114264,
+      "speedup": 3.6484905941204655,
+      "ideal_linear_speedup": 4.0,
+      "parallel_efficiency": 0.9121226485301164,
+      "peak_rss_mb": 38.171875
+    },
+    {
+      "threads": 6,
+      "batch_size": 10000,
+      "wall_s": 3.401593700007652,
+      "shots_per_s": 2939.798483274915,
+      "rounds_per_s": 14698.992416374575,
+      "amortized_us": 340.1593700007652,
+      "speedup": 3.8325461091899498,
+      "ideal_linear_speedup": 6.0,
+      "parallel_efficiency": 0.6387576848649916,
+      "peak_rss_mb": 38.6875
+    },
+    {
+      "threads": 8,
+      "batch_size": 10000,
+      "wall_s": 3.3831325999926776,
+      "shots_per_s": 2955.84039479317,
+      "rounds_per_s": 14779.20197396585,
+      "amortized_us": 338.31325999926776,
+      "speedup": 3.853459571770136,
+      "ideal_linear_speedup": 8.0,
+      "parallel_efficiency": 0.481682446471267,
+      "peak_rss_mb": 39.16796875
+    },
+    {
+      "threads": 12,
+      "batch_size": 10000,
+      "wall_s": 3.433297199997469,
+      "shots_per_s": 2912.6520127670196,
+      "rounds_per_s": 14563.260063835098,
+      "amortized_us": 343.3297199997469,
+      "speedup": 3.7971558943452326,
+      "ideal_linear_speedup": 12.0,
+      "parallel_efficiency": 0.3164296578621027,
+      "peak_rss_mb": 39.9765625
+    }
+  ]
+}

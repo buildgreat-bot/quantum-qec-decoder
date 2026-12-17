@@ -1,0 +1,41 @@
+{
+  "available": true,
+  "optional_packages": {
+    "ldpc": "2.4.1",
+    "psutil": "7.2.2",
+    "bposd": null,
+    "bp_lsd": null,
+    "relay_bp": null
+  },
+  "bases": [
+    {
+      "basis": "X",
+      "shots_osd0": 3000,
+      "matches_osd0": 2999,
+      "mismatches_osd0": 1,
+      "agreement_osd0_pct": 99.96666666666667,
+      "mismatch_categories": {
+        "osd0_tie_break_f32_vs_f64": 1
+      },
+      "shots_osd_cs10": 1500,
+      "agreement_osd_cs10_pct": 92.33333333333333,
+      "qldpc_bler_on_cs_subset": 0.096,
+      "ldpc_osd_cs10_bler": 0.08466666666666667
+    },
+    {
+      "basis": "Z",
+      "shots_osd0": 3000,
+      "matches_osd0": 3000,
+      "mismatches_osd0": 0,
+      "agreement_osd0_pct": 100.0,
+      "mismatch_categories": {},
+      "shots_osd_cs10": 1500,
+      "agreement_osd_cs10_pct": 91.53333333333333,
+      "qldpc_bler_on_cs_subset": 0.116,
+      "ldpc_osd_cs10_bler": 0.07933333333333334
+    }
+  ],
+  "total_shots_osd0": 6000,
+  "total_matches_osd0": 5999,
+  "total_mismatches_osd0": 1
+}

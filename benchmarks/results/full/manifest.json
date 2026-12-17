@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0",
+  "timestamp_utc": "2026-12-17T15:46:32.061193+00:00",
+  "mode": "full",
+  "rng_seed": 42,
+  "git": {
+    "commit": "7c88e15cdbca5d5456fa437b323680887483beca",
+    "short_sha": "7c88e15",
+    "branch": "main",
+    "dirty": true
+  },
+  "hardware": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "system": "Windows",
+    "machine": "AMD64",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "physical_cores": 8,
+    "logical_cores": 12
+  },
+  "toolchain": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "rustflags": null,
+    "rustflags_note": "default baseline (u64::trailing_zeros lowers to tzcnt/bsf per target)",
+    "python": "3.11.9",
+    "numpy": "2.4.6",
+    "stim": "1.16.0",
+    "optional_packages": {
+      "ldpc": "2.4.1",
+      "psutil": "7.2.2",
+      "bposd": null,
+      "bp_lsd": null,
+      "relay_bp": null
+    }
+  },
+  "circuits": {
+    "code_family": "Bivariate Bicycle",
+    "code_params": "[[18, 4, 4]]",
+    "reference": "Wang et al., Nature Physics (2026)",
+    "rounds": 5,
+    "noise_model": "SI1000",
+    "nominal_p": 0.002,
+    "X_circuit": {
+      "M": 70,
+      "N": 2470,
+      "k": 4,
+      "nnz": 10654
+    },
+    "Z_circuit": {
+      "M": 70,
+      "N": 2465,
+      "k": 4,
+      "nnz": 10632
+    }
+  },
+  "decoder": {
+    "algorithm": "Normalized Min-Sum BP + Bit-Parallel GF(2) OSD-0",
+    "schedule": "flooding",
+    "default_max_bp_iters": 30,
+    "benchmark_max_bp_iters": 25,
+    "bp_alpha": 0.625,
+    "max_llr_clip": 20.0
+  }
+}

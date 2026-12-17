@@ -11,6 +11,44 @@ pub struct PyQldpcDecoder {
     inner: QldpcDecoder,
 }
 
+impl PyQldpcDecoder {
+    fn extract_valid_syndromes<'py>(
+        &self,
+        syndromes: &Bound<'py, PyAny>,
+    ) -> PyResult<(PyReadonlyArray2<'py, u8>, usize)> {
+        let syndromes: PyReadonlyArray2<u8> = syndromes.extract().map_err(|_| {
+            PyTypeError::new_err(
+                "syndromes must be a 2D numpy.ndarray with dtype=uint8 (e.g. np.asarray(syndromes, dtype=np.uint8))",
+            )
+        })?;
+        if !syndromes.as_array().is_standard_layout() {
+            return Err(PyValueError::new_err(
+                "Syndrome array must be C-contiguous (standard row-major layout, e.g. np.ascontiguousarray)",
+            ));
+        }
+
+        let shape = syndromes.shape();
+        let shots = shape[0];
+        let num_checks = shape[1];
+        if num_checks != self.inner.graph.num_checks {
+            return Err(PyValueError::new_err(format!(
+                "Dimension mismatch: Expected syndrome array with {} check columns, got {}",
+                self.inner.graph.num_checks, num_checks
+            )));
+        }
+
+        for &val in syndromes.as_slice()? {
+            if val > 1 {
+                return Err(PyValueError::new_err(format!(
+                    "Invalid syndrome value: {}. Syndrome entries must be 0 or 1",
+                    val
+                )));
+            }
+        }
+        Ok((syndromes, shots))
+    }
+}
+
 #[pymethods]
 impl PyQldpcDecoder {
     #[new]
@@ -107,40 +145,8 @@ impl PyQldpcDecoder {
         syndromes: &Bound<'_, PyAny>,
         return_status: bool,
     ) -> PyResult<Py<PyAny>> {
-        let syndromes: PyReadonlyArray2<u8> = syndromes.extract().map_err(|_| {
-            PyTypeError::new_err(
-                "syndromes must be a 2D numpy.ndarray with dtype=uint8 (e.g. np.asarray(syndromes, dtype=np.uint8))",
-            )
-        })?;
-        let arr_syn = syndromes.as_array();
-        if !arr_syn.is_standard_layout() {
-            return Err(PyValueError::new_err(
-                "Syndrome array must be C-contiguous (standard row-major layout, e.g. np.ascontiguousarray)",
-            ));
-        }
-
-        let shape = syndromes.shape();
-        let shots = shape[0];
-        let num_checks = shape[1];
-
-        if num_checks != self.inner.graph.num_checks {
-            return Err(PyValueError::new_err(format!(
-                "Dimension mismatch: Expected syndrome array with {} check columns, got {}",
-                self.inner.graph.num_checks, num_checks
-            )));
-        }
-
+        let (syndromes, shots) = self.extract_valid_syndromes(syndromes)?;
         let syn_slice = syndromes.as_slice()?;
-
-        // Validate that syndrome values are binary {0, 1}
-        for &val in syn_slice {
-            if val > 1 {
-                return Err(PyValueError::new_err(format!(
-                    "Invalid syndrome value: {}. Syndrome entries must be 0 or 1",
-                    val
-                )));
-            }
-        }
 
         // Release the Python GIL so Rayon can use all CPU cores at 100% speed
         let (flat_results, statuses) =
@@ -157,5 +163,44 @@ impl PyQldpcDecoder {
         } else {
             Ok(py_2d.into_any().unbind())
         }
+    }
+
+    /// Sequentially profiles a 2D syndrome batch on 1 thread with per-shot tier, BP iteration,
+    /// and nanosecond latency telemetry.
+    ///
+    /// Returns `(y_pred, status, tier, bp_iters, latencies_ns)` where `tier` is:
+    /// `0 = zero_syndrome_bypass`, `1 = bp_early_exit`, `2 = osd0_fallback`.
+    #[pyo3(signature = (syndromes, warmup_shots=50))]
+    pub fn decode_batch_profiled<'py>(
+        &self,
+        py: Python<'py>,
+        syndromes: &Bound<'_, PyAny>,
+        warmup_shots: usize,
+    ) -> PyResult<Py<PyAny>> {
+        let (syndromes, shots) = self.extract_valid_syndromes(syndromes)?;
+        let syn_slice = syndromes.as_slice()?;
+
+        let (flat_results, telemetry, latencies_ns) = py.detach(|| {
+            self.inner
+                .decode_batch_streaming_profiled(syn_slice, shots, warmup_shots)
+        });
+
+        let num_obs = self.inner.graph.num_obs;
+        let py_2d = PyArray1::from_vec(py, flat_results).reshape([shots, num_obs])?;
+        let statuses: Vec<bool> = telemetry.iter().map(|t| t.status).collect();
+        let tiers: Vec<u8> = telemetry.iter().map(|t| t.tier).collect();
+        let bp_iters: Vec<u32> = telemetry.iter().map(|t| t.bp_iters as u32).collect();
+
+        let tuple = PyTuple::new(
+            py,
+            &[
+                py_2d.into_any(),
+                PyArray1::from_vec(py, statuses).into_any(),
+                PyArray1::from_vec(py, tiers).into_any(),
+                PyArray1::from_vec(py, bp_iters).into_any(),
+                PyArray1::from_vec(py, latencies_ns).into_any(),
+            ],
+        )?;
+        Ok(tuple.into_any().unbind())
     }
 }

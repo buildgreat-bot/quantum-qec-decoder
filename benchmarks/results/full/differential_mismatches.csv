@@ -1,0 +1,2 @@
+basis,shot_idx,qldpc_tier,qldpc_bp_iters,qldpc_status,ldpc_syn_satisfied,qldpc_correct,ldpc_correct,category
+X,2474,2,25,True,True,False,False,osd0_tie_break_f32_vs_f64

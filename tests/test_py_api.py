@@ -215,3 +215,37 @@ def test_wrong_numpy_dtype_gives_clear_type_error():
     syn_bool = np.array([[True]], dtype=bool)
     with pytest.raises(TypeError, match="dtype=uint8"):
         dec.decode_batch(syn_bool)
+
+
+def test_decode_batch_profiled_telemetry():
+    """decode_batch_profiled returns per-shot telemetry matching standard decode_batch."""
+    h = np.array(
+        [
+            [1, 1, 0, 0, 0],
+            [0, 1, 1, 0, 0],
+            [0, 0, 1, 1, 0],
+            [0, 0, 0, 1, 1],
+        ],
+        dtype=np.uint8,
+    )
+    l = np.array([[1, 0, 0, 0, 0]], dtype=np.uint8)
+    p = np.full(5, 0.05, dtype=np.float32)
+
+    dec_bp = QldpcDecoder(h, l, p, max_bp_iters=20, bp_alpha=0.625)
+    syn = np.array([[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 1, 0]], dtype=np.uint8)
+
+    y_std, st_std = dec_bp.decode_batch(syn, return_status=True)
+    y_prof, st_prof, tier, bp_iters, lat_ns = dec_bp.decode_batch_profiled(syn, warmup_shots=1)
+
+    assert np.array_equal(y_std, y_prof)
+    assert np.array_equal(st_std, st_prof)
+    assert tier.dtype == np.uint8 and tier.tolist() == [0, 1, 1]
+    assert bp_iters.dtype == np.uint32 and bp_iters[0] == 0 and np.all(bp_iters[1:] >= 1)
+    assert lat_ns.dtype == np.uint64 and lat_ns.shape == (3,)
+
+    dec_osd = QldpcDecoder(h, l, p, max_bp_iters=1, bp_alpha=0.625)
+    y_osd, st_osd, tier_osd, bp_iters_osd, _ = dec_osd.decode_batch_profiled(syn[1:2], warmup_shots=0)
+    assert np.array_equal(y_osd, np.array([[1]], dtype=np.uint8))
+    assert st_osd.tolist() == [True]
+    assert tier_osd.tolist() == [2]
+    assert bp_iters_osd.tolist() == [1]
